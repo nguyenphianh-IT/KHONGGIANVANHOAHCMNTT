@@ -10,7 +10,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ onNavClick }) => {
 
   useEffect(() => {
     let ticking = false;
-    const sections = ['hero', 'spotlight', 'timeline', 'resources', 'activities'];
+    const sections = ['hero', 'timeline', 'resources', 'learning', 'activities'];
 
     const updateActive = () => {
       const scrollPosition = window.scrollY + 180;
@@ -39,9 +39,9 @@ export const BottomNav: React.FC<BottomNavProps> = ({ onNavClick }) => {
 
   const navItems = [
     { id: 'hero', label: 'Trang chủ', icon: Home },
-    { id: 'spotlight', label: 'Sứ mệnh', icon: GraduationCap },
     { id: 'timeline', label: 'Lịch sử', icon: Compass },
     { id: 'resources', label: 'Tư liệu', icon: BookOpen },
+    { id: 'learning', label: 'Học tập', icon: GraduationCap },
     { id: 'activities', label: 'Hoạt động', icon: Award },
   ];
 

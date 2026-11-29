@@ -9,10 +9,11 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion } from 'motion/react';
 import {
   X, ChevronLeft, ChevronRight, Maximize2, Minimize2, ZoomIn, ZoomOut,
-  RotateCcw, Download, Volume2, VolumeX, BookOpen, FileText, Loader2, ExternalLink
+  RotateCcw, Download, Volume2, VolumeX, BookOpen, FileText, Loader2, ExternalLink, QrCode
 } from 'lucide-react';
 import { PdfAttachment, ResourceItem } from '../types';
 import { loadPdfFromUrl, renderPdfPageToCanvas } from '../lib/pdfHelper';
+import { ShareQrModal } from './ShareQrModal';
 
 interface BookFlipbookModalProps {
   isOpen: boolean;
@@ -83,6 +84,7 @@ export const BookFlipbookModal: React.FC<BookFlipbookModalProps> = ({
   const [viewportTick, setViewportTick] = useState<number>(0);
   const [jumpPageInput, setJumpPageInput] = useState<string>('1');
   const [flipDirection, setFlipDirection] = useState<'next' | 'prev' | null>(null);
+  const [isQrModalOpen, setIsQrModalOpen] = useState<boolean>(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLElement>(null);
@@ -438,6 +440,19 @@ export const BookFlipbookModal: React.FC<BookFlipbookModalProps> = ({
             {isSoundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
           </button>
 
+          {/* Mã QR sách lật trang */}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setIsQrModalOpen(true);
+            }}
+            className="p-2 rounded-lg bg-heritage-gold-500/20 hover:bg-heritage-gold-500/35 text-heritage-gold-200 border border-heritage-gold-400/35 transition-colors"
+            title="Mã QR & Liên kết mở thẳng sách 3D này"
+          >
+            <QrCode className="w-4 h-4" />
+          </button>
+
           {/* Toàn màn hình */}
           <button
             type="button"
@@ -700,6 +715,12 @@ export const BookFlipbookModal: React.FC<BookFlipbookModalProps> = ({
           )}
         </div>
       </footer>
+      <ShareQrModal
+        isOpen={isQrModalOpen}
+        onClose={() => setIsQrModalOpen(false)}
+        item={item}
+        defaultFlipbookMode={true}
+      />
     </motion.div>
   );
 };

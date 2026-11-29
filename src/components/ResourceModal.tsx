@@ -2,10 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ResourceItem } from '../types';
 import {
-  X, Calendar, User, Tag, BookOpen, FileDown, Loader2,
+  X, Calendar, User, Tag, BookOpen, FileDown, Loader2, QrCode,
   Sparkles, CheckCircle2, ShieldCheck, Quote, Eye
 } from 'lucide-react';
 import { exportElementToPdf } from '../lib/pdfExport';
+import { ShareQrModal } from './ShareQrModal';
 import { ContentRenderer } from './cms/ContentRenderer';
 import { AudioPlayer } from './AudioPlayer';
 import { BookFlipbookModal } from './BookFlipbookModal';
@@ -26,6 +27,7 @@ export const ResourceModal: React.FC<ResourceModalProps> = ({ item, onClose }) =
   const [fontSize, setFontSize] = useState<'normal' | 'large'>('normal');
   const [currentViews, setCurrentViews] = useState<number>(() => item ? getViewCount(item.id) : 0);
   const [isFlipbookOpen, setIsFlipbookOpen] = useState(false);
+  const [isQrModalOpen, setIsQrModalOpen] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const exportRef = useRef<HTMLDivElement>(null);
 
@@ -56,11 +58,11 @@ export const ResourceModal: React.FC<ResourceModalProps> = ({ item, onClose }) =
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !isFlipbookOpen) onClose();
+      if (e.key === 'Escape' && !isFlipbookOpen && !isQrModalOpen) onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose, isFlipbookOpen]);
+  }, [onClose, isFlipbookOpen, isQrModalOpen]);
 
   if (!item) return null;
 
@@ -156,6 +158,16 @@ export const ResourceModal: React.FC<ResourceModalProps> = ({ item, onClose }) =
                 A+
               </button>
             </div>
+
+            {/* Share & QR Code Button */}
+            <button
+              type="button"
+              onClick={() => setIsQrModalOpen(true)}
+              className="p-1.5 text-white/80 hover:text-white hover:bg-white/10 rounded-lg transition"
+              title="Mã QR & Sao chép liên kết tư liệu"
+            >
+              <QrCode className="w-4 h-4 text-heritage-gold-300" />
+            </button>
 
             {/* Export PDF Button */}
             <button
@@ -433,7 +445,17 @@ export const ResourceModal: React.FC<ResourceModalProps> = ({ item, onClose }) =
             <CheckCircle2 className="w-4 h-4 text-emerald-600" />
           </div>
 
-          <div className="flex items-center space-x-3 ml-auto">
+          <div className="flex items-center space-x-2 sm:space-x-3 ml-auto">
+            <button
+              type="button"
+              onClick={() => setIsQrModalOpen(true)}
+              className="px-3.5 py-2 bg-heritage-gold-50 hover:bg-heritage-gold-100 text-heritage-red-900 border border-heritage-gold-400 rounded-xl text-xs font-bold shadow-sm transition flex items-center space-x-1.5"
+              title="Tạo mã QR in bảng trưng bày hoặc sao chép link tư liệu"
+            >
+              <QrCode className="w-3.5 h-3.5 text-heritage-red-800" />
+              <span>Mã QR</span>
+            </button>
+
             <button
               onClick={handleExportPdf}
               disabled={isExportingPdf}
@@ -467,6 +489,12 @@ export const ResourceModal: React.FC<ResourceModalProps> = ({ item, onClose }) =
         item={item}
       />
     )}
+
+    <ShareQrModal
+      isOpen={isQrModalOpen}
+      onClose={() => setIsQrModalOpen(false)}
+      item={item}
+    />
     </>
   );
 };

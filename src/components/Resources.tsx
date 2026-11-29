@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion } from 'motion/react';
 import { resourcesData, MOCK_EXCLUDED_RESOURCE_IDS } from '../data/resourcesData';
 import { ResourceCategory, ResourceItem } from '../types';
@@ -59,6 +59,7 @@ export const Resources: React.FC = () => {
   const [activeFlipbookItem, setActiveFlipbookItem] = useState<ResourceItem | null>(null);
   const [liveResources, setLiveResources] = useState<ResourceItem[]>([]);
   const [viewsMap, setViewsMap] = useState<Record<string, number>>(() => getAllViewCounts());
+  const deepLinkOpenedRef = useRef<boolean>(false);
 
   useEffect(() => {
     // 1. Tải các bài viết đã duyệt 4 mắt & xuất bản từ CMS Store (Đồng bộ thời gian thực)
@@ -125,6 +126,44 @@ export const Resources: React.FC = () => {
 
     return [...filteredLive, ...filteredStatic];
   }, [liveResources]);
+
+  // Tự động mở tư liệu hoặc Sách lật trang 3D khi người dùng quét Mã QR / mở đường dẫn chia sẻ (?tu-lieu=...)
+  useEffect(() => {
+    if (deepLinkOpenedRef.current || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const targetId = params.get('tu-lieu');
+    if (!targetId) return;
+
+    const normalizedTarget = targetId.replace(/^art-/, '');
+    const found = allCombinedResources.find(
+      (r) =>
+        r.id === targetId ||
+        r.id === `art-${targetId}` ||
+        r.id.replace(/^art-/, '') === normalizedTarget
+    );
+
+    if (found) {
+      deepLinkOpenedRef.current = true;
+      const mode = params.get('che-do');
+      if (mode === 'sach-3d' && found.pdfAttachment?.url) {
+        setActiveFlipbookItem(found);
+      } else {
+        setActiveModalItem(found);
+      }
+    }
+  }, [allCombinedResources]);
+
+  const clearDeepLinkQuery = () => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('tu-lieu') || params.has('che-do')) {
+      params.delete('tu-lieu');
+      params.delete('che-do');
+      const rest = params.toString();
+      const cleanUrl = `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`;
+      window.history.replaceState({}, '', cleanUrl);
+    }
+  };
 
   const filteredResources = useMemo(() => {
     return allCombinedResources.filter((item) => {
@@ -488,14 +527,20 @@ export const Resources: React.FC = () => {
       {/* Resource Detail Modal */}
       <ResourceModal
         item={activeModalItem}
-        onClose={() => setActiveModalItem(null)}
+        onClose={() => {
+          setActiveModalItem(null);
+          clearDeepLinkQuery();
+        }}
       />
 
       {/* Direct Interactive 3D Flipbook Reader */}
       {activeFlipbookItem && (
         <BookFlipbookModal
           isOpen={!!activeFlipbookItem}
-          onClose={() => setActiveFlipbookItem(null)}
+          onClose={() => {
+            setActiveFlipbookItem(null);
+            clearDeepLinkQuery();
+          }}
           item={activeFlipbookItem}
         />
       )}

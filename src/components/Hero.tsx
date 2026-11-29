@@ -1,6 +1,7 @@
-import React from 'react';
-import { ArrowRight, BookOpen, Compass, ShieldCheck, Sparkles } from 'lucide-react';
+import React, { useState } from 'react';
+import { ArrowRight, BookOpen, Compass, PlayCircle, ShieldCheck, Sparkles } from 'lucide-react';
 import { DongSonDrumWatermark } from './DongSonDrumWatermark';
+import { IntroVideoModal } from './IntroVideoModal';
 
 interface HeroProps {
   onExplore: () => void;
@@ -8,6 +9,8 @@ interface HeroProps {
 }
 
 export const Hero: React.FC<HeroProps> = ({ onExplore, onViewResources }) => {
+  const [isIntroVideoOpen, setIsIntroVideoOpen] = useState(false);
+
   return (
     <section
       id="hero"
@@ -115,10 +118,19 @@ export const Hero: React.FC<HeroProps> = ({ onExplore, onViewResources }) => {
 
             <button
               onClick={onViewResources}
-              className="min-h-[40px] min-[360px]:min-h-[44px] sm:min-h-[48px] px-4 sm:px-7 py-1.5 min-[360px]:py-2 sm:py-3.5 rounded-lg bg-[#52090E]/65 hover:bg-[#680D14]/85 border border-heritage-gold-400/70 hover:border-heritage-gold-300 text-heritage-ivory-50 hover:text-white font-semibold text-[11.5px] min-[360px]:text-xs sm:text-sm md:text-base backdrop-blur-md shadow-md hover:shadow-lg hover:shadow-black/40 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] transition-all duration-200 ease-out flex items-center justify-center space-x-2 group focus:outline-none focus-visible:ring-2 focus-visible:ring-heritage-gold-300"
+              className="min-h-[40px] min-[360px]:min-h-[44px] sm:min-h-[48px] px-4 sm:px-6 py-1.5 min-[360px]:py-2 sm:py-3.5 rounded-lg bg-[#52090E]/65 hover:bg-[#680D14]/85 border border-heritage-gold-400/70 hover:border-heritage-gold-300 text-heritage-ivory-50 hover:text-white font-semibold text-[11.5px] min-[360px]:text-xs sm:text-sm md:text-base backdrop-blur-md shadow-md hover:shadow-lg hover:shadow-black/40 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] transition-all duration-200 ease-out flex items-center justify-center space-x-2 group focus:outline-none focus-visible:ring-2 focus-visible:ring-heritage-gold-300"
             >
               <BookOpen className="w-4 h-4 text-heritage-gold-300 group-hover:text-heritage-gold-200 group-hover:scale-105 transition-all duration-200 ease-out" />
               <span>Tìm hiểu tư liệu</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsIntroVideoOpen(true)}
+              className="min-h-[40px] min-[360px]:min-h-[44px] sm:min-h-[48px] px-4 sm:px-6 py-1.5 min-[360px]:py-2 sm:py-3.5 rounded-lg bg-white/10 hover:bg-white/20 border border-heritage-gold-300/70 hover:border-heritage-gold-200 text-heritage-gold-200 hover:text-white font-semibold text-[11.5px] min-[360px]:text-xs sm:text-sm md:text-base backdrop-blur-md shadow-md hover:shadow-lg hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] transition-all duration-200 ease-out flex items-center justify-center space-x-2 group focus:outline-none focus-visible:ring-2 focus-visible:ring-heritage-gold-300"
+            >
+              <PlayCircle className="w-4 h-4 text-heritage-gold-300 group-hover:scale-110 transition-transform duration-200 ease-out" />
+              <span>Video giới thiệu</span>
             </button>
           </div>
 
@@ -171,6 +183,11 @@ export const Hero: React.FC<HeroProps> = ({ onExplore, onViewResources }) => {
           </div>
         </div>
       </div>
+
+      <IntroVideoModal
+        isOpen={isIntroVideoOpen}
+        onClose={() => setIsIntroVideoOpen(false)}
+      />
     </section>
   );
 };
