@@ -89,8 +89,8 @@ export const Footer: React.FC = () => {
                   <MapPin className="w-4 h-4 text-heritage-gold-300" />
                 </div>
                 <div>
-                  <span className="text-[11px] uppercase tracking-wider text-heritage-gold-300 font-bold block">Địa bàn</span>
-                  <span className="text-heritage-ivory-100/90 text-sm">Phường Thới An, Thành phố Hồ Chí Minh</span>
+                  <span className="text-[11px] uppercase tracking-wider text-heritage-gold-300 font-bold block">Địa chỉ</span>
+                  <span className="text-heritage-ivory-100/90 text-sm">364 Đường Lê Thị Riêng, Phường Thới An, Thành phố Hồ Chí Minh</span>
                 </div>
               </div>
 
