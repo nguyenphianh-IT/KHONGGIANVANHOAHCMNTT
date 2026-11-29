@@ -183,7 +183,7 @@ export const LearningCorner: React.FC = () => {
                     {tab.title}
                   </h3>
 
-                  <p className={`text-[11px] sm:text-xs mt-0.5 leading-snug line-clamp-1 ${
+                  <p className={`text-[11px] sm:text-xs mt-1 leading-snug line-clamp-2 ${
                     isActive ? 'text-heritage-gold-100/90' : 'text-heritage-ink-600'
                   }`}>
                     {tab.desc}

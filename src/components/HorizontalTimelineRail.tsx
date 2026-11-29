@@ -352,7 +352,7 @@ export const HorizontalTimelineRail: React.FC<HorizontalTimelineRailProps> = ({
                           ? 'w-8 h-8 sm:w-9 sm:h-9 bg-gradient-to-br from-white via-heritage-red-50 to-heritage-red-100 text-heritage-red-900 border-2 border-heritage-red-500 hover:border-heritage-red-800 hover:scale-110 shadow-xs z-20'
                           : 'w-8 h-8 sm:w-9 sm:h-9 bg-white text-heritage-ink-800 border-2 border-heritage-gold-500 hover:border-heritage-red-700 hover:text-heritage-red-700 hover:scale-110 shadow-xs z-20'
                       }`}
-                      title={`${event.exactDate || event.year} (${getMilestoneShortLabel(event)}): ${event.title}`}
+                      title={`${event.exactDate || event.year || 'Tưởng niệm'} (${getMilestoneShortLabel(event)}): ${event.title}`}
                       aria-current={isActive ? 'step' : undefined}
                     >
                       {isMemorial ? (

@@ -223,7 +223,7 @@ export const UncleHoQuotes: React.FC<UncleHoQuotesProps> = ({
           <div className="flex items-center gap-2">
             <button
               onClick={randomQuote}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-heritage-gold-500/20 hover:bg-heritage-gold-500/30 text-heritage-gold-200 border border-heritage-gold-400/40 hover:text-white font-medium transition-all active:scale-95"
+              className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-heritage-gold-500/20 hover:bg-heritage-gold-500/30 text-heritage-gold-200 border border-heritage-gold-400/40 hover:text-white font-medium transition-all active:scale-95"
               title="Đổi câu nói khác ngẫu nhiên"
             >
               <Shuffle className="w-3.5 h-3.5 text-heritage-gold-300" />
@@ -232,7 +232,7 @@ export const UncleHoQuotes: React.FC<UncleHoQuotesProps> = ({
 
             <button
               onClick={handleCopy}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-heritage-ivory-100 font-medium transition-all active:scale-95"
+              className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-heritage-ivory-100 font-medium transition-all active:scale-95"
               title="Sao chép lời dạy của Bác"
             >
               {copied ? (
@@ -281,7 +281,7 @@ export const UncleHoQuotes: React.FC<UncleHoQuotesProps> = ({
             <div className="flex items-center gap-1.5">
               <button
                 onClick={prevQuote}
-                className="p-1.5 rounded-lg bg-white/10 hover:bg-white/25 text-white active:scale-90 transition-all"
+                className="min-w-[36px] min-h-[36px] flex items-center justify-center p-2 rounded-lg bg-white/10 hover:bg-white/25 text-white active:scale-90 transition-all"
                 title="Câu trước đó"
                 aria-label="Câu trước đó"
               >
@@ -289,7 +289,7 @@ export const UncleHoQuotes: React.FC<UncleHoQuotesProps> = ({
               </button>
               <button
                 onClick={nextQuote}
-                className="p-1.5 rounded-lg bg-white/10 hover:bg-white/25 text-white active:scale-90 transition-all"
+                className="min-w-[36px] min-h-[36px] flex items-center justify-center p-2 rounded-lg bg-white/10 hover:bg-white/25 text-white active:scale-90 transition-all"
                 title="Câu tiếp theo"
                 aria-label="Câu tiếp theo"
               >

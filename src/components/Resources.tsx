@@ -257,8 +257,8 @@ export const Resources: React.FC = () => {
             )}
           </div>
 
-          {/* Category Filter Tabs (Trượt mượt mà bằng Motion layoutId, thích ứng đa màn hình) */}
-          <div className="flex flex-wrap items-center justify-center py-1.5 gap-1.5 sm:gap-2 select-none w-full">
+          {/* Category Filter Tabs (1 hàng vuốt ngang mượt trên Mobile, tự xuống dòng căn giữa trên Tablet/Desktop) */}
+          <div className="flex flex-nowrap sm:flex-wrap items-center justify-start sm:justify-center overflow-x-auto sm:overflow-visible no-scrollbar py-1.5 px-0.5 gap-1.5 sm:gap-2 select-none w-full">
             {categories.map((cat) => {
               const Icon = cat.icon;
               const isActive = selectedCategory === cat.id;
@@ -266,7 +266,7 @@ export const Resources: React.FC = () => {
                 <button
                   key={cat.id}
                   onClick={() => setSelectedCategory(cat.id)}
-                  className={`relative flex items-center space-x-1.5 px-2.5 sm:px-3 lg:px-3.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-xs md:text-sm font-medium transition-colors whitespace-nowrap shadow-xs ${
+                  className={`relative flex-shrink-0 min-h-[38px] flex items-center space-x-1.5 px-3 sm:px-3 lg:px-3.5 py-2 rounded-xl text-xs md:text-sm font-medium transition-colors whitespace-nowrap shadow-xs ${
                     isActive
                       ? 'text-white font-semibold'
                       : 'bg-white text-heritage-ink-700 border border-heritage-ivory-300 hover:bg-heritage-red-50 hover:text-heritage-red-700'

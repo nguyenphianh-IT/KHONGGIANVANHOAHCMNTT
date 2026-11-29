@@ -41,8 +41,8 @@ export const ChatbotPreview: React.FC<ChatbotPreviewProps> = ({ isOpen, onClose,
 
   return (
     <>
-      {/* Floating Action Button - Tối ưu kích thước gọn gàng, không che khuất nội dung trang */}
-      <div className="fixed bottom-[4.25rem] right-3 sm:bottom-[4.5rem] sm:right-3.5 xl:bottom-6 xl:right-5 2xl:right-8 z-40">
+      {/* Floating Action Button - Tối ưu kích thước gọn gàng, cách thoáng BottomNav trên di động */}
+      <div className="fixed bottom-[4.75rem] right-3 sm:bottom-20 sm:right-3.5 xl:bottom-6 xl:right-5 2xl:right-8 z-40">
         <button
           onClick={onOpen}
           className="group relative flex items-center justify-center p-2.5 min-[1440px]:px-4 min-[1440px]:py-2.5 rounded-full bg-gradient-to-r from-heritage-red-700 to-heritage-red-900 text-white shadow-xl hover:shadow-heritage-gold-400/30 border-2 border-heritage-gold-400 hover:scale-105 active:scale-95 transition-all duration-300"

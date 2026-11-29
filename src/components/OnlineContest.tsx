@@ -857,13 +857,13 @@ export const OnlineContest: React.FC = () => {
                       </div>
 
                       {isSelected ? (
-                        <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-emerald-500/25 text-emerald-300 text-[11px] font-bold border border-emerald-400/40">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300" />
+                        <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-emerald-500/25 text-emerald-300 text-[11px] font-bold border border-emerald-400/40 whitespace-nowrap flex-shrink-0">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300 flex-shrink-0" />
                           <span>Đang chọn</span>
                         </span>
                       ) : (
-                        <span className="text-[11px] text-heritage-red-700 font-bold group-hover:underline">
-                          {cardAdmission.allowed ? 'Bấm chọn thi →' : 'Xem thông tin / Điểm →'}
+                        <span className="text-[11px] text-heritage-red-700 font-bold group-hover:underline whitespace-nowrap flex-shrink-0">
+                          {cardAdmission.allowed ? 'Bấm chọn thi →' : 'Xem điểm →'}
                         </span>
                       )}
                     </div>
@@ -1894,7 +1894,7 @@ export const OnlineContest: React.FC = () => {
                     }`}
                   >
                     <span>Hội thi {idx + 1}: {c.targetAudience ? `(${c.targetAudience})` : c.title.slice(0, 25)}</span>
-                    <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                    <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap flex-shrink-0 ${
                       isSelected ? 'bg-heritage-gold-400 text-heritage-red-950' : 'bg-heritage-ivory-200 text-heritage-ink-600'
                     }`}>
                       {subCount} bài

@@ -87,15 +87,15 @@ export const Timeline: React.FC = () => {
           </p>
         </motion.div>
 
-        {/* Filter Pills */}
-        <div className="flex flex-wrap items-center justify-center gap-2 mb-6 sm:mb-8">
+        {/* Filter Pills (1 hàng vuốt ngang trên Mobile, tự xuống dòng căn giữa trên Tablet/Desktop) */}
+        <div className="flex flex-nowrap sm:flex-wrap items-center justify-start sm:justify-center overflow-x-auto sm:overflow-visible no-scrollbar py-1 px-0.5 gap-2 mb-6 sm:mb-8">
           {filterOptions.map((opt) => {
             const isActive = filter === opt.id;
             return (
               <button
                 key={opt.id}
                 onClick={() => setFilter(opt.id)}
-                className={`relative px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-colors ${
+                className={`relative flex-shrink-0 min-h-[36px] px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium whitespace-nowrap transition-colors ${
                   isActive
                     ? 'text-white font-semibold'
                     : 'bg-heritage-ivory-200 text-heritage-ink-700 hover:bg-heritage-red-50 hover:text-heritage-red-700'

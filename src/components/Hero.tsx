@@ -134,8 +134,8 @@ export const Hero: React.FC<HeroProps> = ({ onExplore, onViewResources }) => {
             </button>
           </div>
 
-          {/* Khối 3 Thẻ giới thiệu tinh giản (Heritage Modern - Minimalist) */}
-          <div className="mt-5 sm:mt-8 md:mt-10 max-w-md md:max-w-3xl lg:max-w-[53rem] xl:max-w-5xl mx-auto pr-14 md:pr-0 grid grid-cols-1 md:grid-cols-3 gap-2.5 sm:gap-4 lg:gap-5 text-left select-none">
+          {/* Khối 3 Thẻ giới thiệu tinh giản (Heritage Modern - Minimalist, cân đối hai bên trên mọi màn hình) */}
+          <div className="mt-5 sm:mt-8 md:mt-10 max-w-md md:max-w-3xl lg:max-w-[53rem] xl:max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-2.5 sm:gap-4 lg:gap-5 text-left select-none">
             {/* Thẻ 1 – DI SẢN */}
             <div className="group p-4 sm:p-5 rounded-xl bg-[#52090E]/60 hover:bg-[#630C12]/80 border border-heritage-gold-400/35 hover:border-heritage-gold-400/65 shadow-xl shadow-black/25 backdrop-blur-md transition-all duration-200 ease-out flex flex-col justify-between">
               <div>

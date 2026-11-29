@@ -17,7 +17,7 @@ export const Footer: React.FC = () => {
 
   return (
     <footer id="contact" className="bg-gradient-to-b from-heritage-red-950 to-black text-heritage-ivory-100 border-t-2 border-heritage-gold-400">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 pb-10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 sm:pt-14 pb-24 xl:pb-10">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-12 pb-12 border-b border-heritage-red-800/80">
           {/* Col 1: Brand & School info */}
           <div className="lg:col-span-5 space-y-4">

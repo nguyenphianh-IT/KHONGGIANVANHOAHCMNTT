@@ -251,18 +251,18 @@ export const Spotlight: React.FC = () => {
         {/* ========================================================================= */}
         {/* MOBILE SEGMENT PILL CONTROL (Thu gọn chiều dài cuộn trang trên điện thoại) */}
         {/* ========================================================================= */}
-        <div className="lg:hidden flex items-center justify-between p-1 bg-heritage-ivory-200/90 rounded-2xl mb-6 border border-heritage-gold-300/60 shadow-inner select-none">
+        <div className="lg:hidden flex items-center justify-between gap-1 p-1 bg-heritage-ivory-200/90 rounded-2xl mb-6 border border-heritage-gold-300/60 shadow-inner select-none">
           {[
             { id: 'featured' as const, label: `⭐ Tiêu điểm (${subFeatured.length + 1})` },
             { id: 'latest' as const, label: `🆕 Mới nhất (${latestResources.length})` },
-            { id: 'most_read' as const, label: '📈 Đọc nhiều (Top 3)' },
+            { id: 'most_read' as const, label: '📈 Đọc nhiều' },
           ].map((tab) => {
             const isActive = mobileTab === tab.id;
             return (
               <button
                 key={tab.id}
                 onClick={() => setMobileTab(tab.id)}
-                className={`relative flex-1 py-2 px-1 rounded-xl text-xs font-bold transition-colors text-center ${
+                className={`relative flex-1 min-h-[38px] py-2 px-1.5 rounded-xl text-[11.5px] sm:text-xs font-bold transition-colors text-center whitespace-nowrap flex items-center justify-center ${
                   isActive
                     ? 'text-white'
                     : 'text-heritage-ink-700 hover:text-heritage-red-800'

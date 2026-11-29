@@ -182,10 +182,10 @@ export const Header: React.FC<HeaderProps> = ({ onOpenChatbotPreview, onOpenAuth
             </button>
           )}
 
-          {/* Nút Hamburger Menu chính - Luôn hiện trên Mobile & Tablet */}
+          {/* Nút Hamburger Menu chính - Luôn hiện trên Mobile & Tablet, đạt chuẩn chạm >= 40px */}
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="w-9 h-9 sm:w-10 sm:h-10 p-1.5 sm:p-2 rounded-lg text-[#F8E8D0] hover:text-[#D4AF37] hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-[#D4AF37] flex items-center justify-center flex-shrink-0 border border-[#D4AF37]/30 bg-black/20"
+            className="w-10 h-10 p-2 rounded-lg text-[#F8E8D0] hover:text-[#D4AF37] hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-[#D4AF37] flex items-center justify-center flex-shrink-0 border border-[#D4AF37]/30 bg-black/20"
             aria-expanded={mobileMenuOpen}
             aria-label="Mở thực đơn điều hướng"
           >
@@ -213,7 +213,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenChatbotPreview, onOpenAuth
                     className="flex-1 py-2 px-3 text-white font-bold text-xs rounded-lg flex items-center justify-center space-x-2"
                   >
                     <Shield className="w-4 h-4 text-[#D4AF37]" />
-                    <span>Bảng Quản trị CMS ({profile?.full_name ? profile.full_name.split(' ').slice(-1)[0] : 'Admin'})</span>
+                    <span>Bảng Quản trị CMS ({profile?.full_name ? profile.full_name.split(' ').slice(-1)[0].replace(/^\(|\)$/g, '') : 'Admin'})</span>
                   </button>
                   <button
                     onClick={() => { setMobileMenuOpen(false); logout(); }}
