@@ -665,6 +665,9 @@ export const OnlineContest: React.FC = () => {
         element: certificateRef.current,
         filename: `giay-chung-nhan-${latestSubmission.studentName}-${latestSubmission.studentClass}`,
         orientation: 'landscape',
+        fitSinglePage: true,
+        backgroundColor: '#FFFFFF',
+        marginMm: 10,
       });
     } catch (err) {
       console.error('[Export Certificate PDF Error]', err);
@@ -2396,10 +2399,10 @@ export const OnlineContest: React.FC = () => {
                 <span className="text-[9px] sm:text-[10px] text-heritage-ink-500 block">Mã chứng nhận số:</span>
                 <span className="font-mono font-bold text-heritage-ink-800 text-[10px] sm:text-[11px]">NTT-HCM-{latestSubmission.id.slice(-6)}</span>
               </div>
-              <div className="text-center">
+              <div className="flex flex-col items-center text-center gap-1">
                 <span className="text-[10px] sm:text-[11px] italic text-heritage-ink-600 block">Thới An, Ngày {new Date().toLocaleDateString('vi-VN')}</span>
-                <span className="font-bold text-heritage-red-800 text-[11px] sm:text-xs block mt-0.5 sm:mt-1">BAN TỔ CHỨC HỘI THI</span>
-                <span className="inline-block px-1.5 sm:px-2 py-0.2 sm:py-0.5 mt-0.5 border border-red-500 text-red-600 text-[8px] sm:text-[9px] font-bold rounded">
+                <span className="font-bold text-heritage-red-800 text-[11px] sm:text-xs block">BAN TỔ CHỨC HỘI THI</span>
+                <span className="inline-flex items-center justify-center px-2 py-0.5 mt-0.5 border border-red-500 text-red-600 text-[8px] sm:text-[9px] font-bold leading-tight rounded">
                   ĐÃ XÁC THỰC SỐ
                 </span>
               </div>

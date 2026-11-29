@@ -8,6 +8,8 @@ export interface ExportPdfOptions {
   filename: string;
   orientation?: 'portrait' | 'landscape';
   marginMm?: number;
+  fitSinglePage?: boolean;
+  backgroundColor?: string;
 }
 
 const sanitizePdfFilename = (rawName: string): string => {
@@ -29,20 +31,35 @@ export async function exportElementToPdf({
   filename,
   orientation = 'portrait',
   marginMm = 10,
+  fitSinglePage = false,
+  backgroundColor = '#FDFBF7',
 }: ExportPdfOptions): Promise<void> {
   const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
     import('html2canvas'),
     import('jspdf'),
   ]);
 
-  const canvas = await html2canvas(element, {
-    scale: 2,
-    useCORS: true,
-    allowTaint: false,
-    backgroundColor: '#FDFBF7',
-    logging: false,
-    ignoreElements: (el) => el.hasAttribute('data-pdf-ignore'),
-  });
+  element.setAttribute('data-pdf-capture-root', 'true');
+  let canvas: HTMLCanvasElement;
+  try {
+    canvas = await html2canvas(element, {
+      scale: 2,
+      useCORS: true,
+      allowTaint: false,
+      backgroundColor,
+      logging: false,
+      ignoreElements: (el) => el.hasAttribute('data-pdf-ignore'),
+      onclone: (clonedDoc) => {
+        const clonedRoot = clonedDoc.querySelector('[data-pdf-capture-root="true"]') as HTMLElement | null;
+        if (clonedRoot) {
+          clonedRoot.style.maxHeight = 'none';
+          clonedRoot.style.overflow = 'visible';
+        }
+      },
+    });
+  } finally {
+    element.removeAttribute('data-pdf-capture-root');
+  }
 
   const pdf = new jsPDF({
     orientation,
@@ -55,6 +72,19 @@ export async function exportElementToPdf({
   const pageHeight = pdf.internal.pageSize.getHeight();
   const contentWidth = pageWidth - marginMm * 2;
   const contentHeight = pageHeight - marginMm * 2;
+
+  // Chế độ thu phóng vừa khít trọn vẹn vào đúng 1 trang A4 (dành cho Giấy chứng nhận / Bằng khen)
+  if (fitSinglePage) {
+    const scale = Math.min(contentWidth / canvas.width, contentHeight / canvas.height);
+    const drawWidth = canvas.width * scale;
+    const drawHeight = canvas.height * scale;
+    const offsetX = marginMm + (contentWidth - drawWidth) / 2;
+    const offsetY = marginMm + (contentHeight - drawHeight) / 2;
+    const imgData = canvas.toDataURL('image/jpeg', 0.96);
+    pdf.addImage(imgData, 'JPEG', offsetX, offsetY, drawWidth, drawHeight, undefined, 'FAST');
+    pdf.save(sanitizePdfFilename(filename));
+    return;
+  }
 
   const totalImgHeightMm = (canvas.height * contentWidth) / canvas.width;
 
