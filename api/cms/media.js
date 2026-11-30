@@ -248,15 +248,35 @@ async function handleDeleteCmsMedia(id) {
       return { success: true };
     }
     const existingAssets = revs[0].data.assets;
-    const filteredAssets = existingAssets.filter((a) => a.id !== id && a.name !== id);
+    const removedAssets = existingAssets.filter((a) => a.id === id || a.name === id);
+    const filteredAssets = sortMediaAssetsNewestFirst(
+      existingAssets.filter((a) => a.id !== id && a.name !== id && !a.id?.startsWith("med-verify-"))
+    );
     const nowIso = (/* @__PURE__ */ new Date()).toISOString();
-    await db.from("content_revisions").update({
+    const { error: upErr } = await db.from("content_revisions").update({
+      summary: `Kho l\u01B0u tr\u1EEF ${filteredAssets.length} t\u01B0 li\u1EC7u h\xECnh \u1EA3nh v\xE0 \u0111a ph\u01B0\u01A1ng ti\u1EC7n \u0111\u1ED3ng b\u1ED9`,
       data: {
         assets: filteredAssets,
         synced_at: nowIso
       },
       updated_at: nowIso
     }).eq("id", revs[0].id);
+    if (upErr) {
+      return { success: false, error: upErr.message };
+    }
+    const storageMarker = "/storage/v1/object/public/documents/";
+    for (const rem of removedAssets) {
+      if (rem?.url && rem.url.includes(storageMarker)) {
+        const stillShared = filteredAssets.some((f) => f.url === rem.url);
+        if (!stillShared) {
+          const storagePath = decodeURIComponent(rem.url.split(storageMarker)[1] || "").split("?")[0];
+          if (storagePath) {
+            await db.storage.from("documents").remove([storagePath]).catch(() => {
+            });
+          }
+        }
+      }
+    }
     return { success: true };
   } catch (err) {
     console.error("[handleDeleteCmsMedia Exception]", err);

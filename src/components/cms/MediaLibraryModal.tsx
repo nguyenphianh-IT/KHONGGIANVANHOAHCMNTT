@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Upload, Image as ImageIcon, Trash2, CheckCircle2, AlertCircle, Shield, Copy, Check } from 'lucide-react';
+import { X, Upload, Image as ImageIcon, Trash2, CheckCircle2, AlertCircle, Shield, Copy, Check, RefreshCw } from 'lucide-react';
 import {
   MediaAsset,
   getStoredMedia,
@@ -29,21 +29,30 @@ export const MediaLibraryModal: React.FC<MediaLibraryModalProps> = ({
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploadSuccess, setUploadSuccess] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
 
   const defaultAuthor = 'Không gian văn hóa Hồ Chí Minh - THCS Nguyễn Trung Trực';
   const defaultCopyright = 'Tài liệu giáo dục trường học Phường Thới An';
 
+  const handleRefreshCloud = async () => {
+    setIsRefreshing(true);
+    try {
+      const cloudAssets = await fetchMediaFromCloud(true);
+      if (cloudAssets && cloudAssets.length > 0) {
+        setAssets(cloudAssets);
+      }
+    } catch {
+      // keep local cache on error
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
   useEffect(() => {
     if (isOpen) {
       setAssets(getStoredMedia());
-      // Tự động kéo kho media mới nhất từ Cloud Supabase
-      fetchMediaFromCloud()
-        .then((cloudAssets) => {
-          if (cloudAssets && cloudAssets.length > 0) {
-            setAssets(cloudAssets);
-          }
-        })
-        .catch(() => {});
+      // Luôn kéo bản mới nhất trực tiếp từ Cloud Supabase (bỏ qua Edge Cache) khi mở kho Media
+      handleRefreshCloud();
     }
   }, [isOpen]);
 
@@ -127,21 +136,32 @@ export const MediaLibraryModal: React.FC<MediaLibraryModalProps> = ({
     setTimeout(() => setCopiedId(null), 2000);
   };
 
-  const handleDelete = (asset: MediaAsset) => {
-    // Reference check: is this image used in any published or draft article?
+  const handleDelete = async (asset: MediaAsset) => {
+    // Reference check: is this image used in any published or draft article (cover or body)?
     const articles = getStoredArticles();
-    const usingArticle = articles.find((a) => a.featured_image === asset.url);
+    const mediaTag = `media://${asset.id}`;
+    const usingArticle = articles.find(
+      (a) =>
+        a.featured_image === asset.url ||
+        a.featured_image === mediaTag ||
+        (a.content && (a.content.includes(mediaTag) || (asset.url && a.content.includes(asset.url))))
+    );
 
     if (usingArticle) {
-      alert(`[CẢNH BÁO AN TOÀN THAM CHIẾU]\nTài nguyên '${asset.name}' đang được sử dụng làm ảnh đại diện cho bài viết "${usingArticle.title}".\nHệ thống ngăn chặn xóa để bảo toàn tính toàn vẹn hiển thị!`);
+      alert(`[CẢNH BÁO AN TOÀN THAM CHIẾU]\nTài nguyên '${asset.name}' đang được sử dụng trong bài viết "${usingArticle.title}".\nHệ thống ngăn chặn xóa để bảo toàn tính toàn vẹn hiển thị!`);
       return;
     }
 
-    if (confirm(`Bạn có chắc chắn muốn xóa tệp '${asset.name}' khỏi kho tư liệu?`)) {
+    if (confirm(`Bạn có chắc chắn muốn xóa vĩnh viễn tệp '${asset.name}' khỏi kho tư liệu và Database Cloud?`)) {
       const updated = assets.filter((a) => a.id !== asset.id);
       setAssets(updated);
       saveStoredMedia(updated);
-      deleteMediaFromCloud(asset.id).catch((err) => console.warn('Lỗi xóa media trên cloud:', err));
+      const ok = await deleteMediaFromCloud(asset.id);
+      if (ok) {
+        setUploadSuccess(`Đã xóa vĩnh viễn tệp ${asset.name} khỏi kho Media và Database Cloud!`);
+      } else {
+        setUploadError(`Đã xóa cục bộ nhưng chưa thể xóa trên Cloud. Vui lòng kiểm tra mạng.`);
+      }
     }
   };
 
@@ -179,17 +199,30 @@ export const MediaLibraryModal: React.FC<MediaLibraryModalProps> = ({
               <span>Chốt chặn <strong>Media Upload Gate</strong>: Chỉ nhận .jpg, .png, .webp &le; 2MB.</span>
             </div>
 
-            <label className="px-4 py-2 bg-heritage-red-700 hover:bg-heritage-red-800 text-white rounded-lg text-xs font-bold flex items-center space-x-2 cursor-pointer shadow-sm transition">
-              <Upload className="w-4 h-4" />
-              <span>{isUploading ? 'Đang xử lý mã băm...' : 'Tải lên ảnh mới'}</span>
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={handleSimulatedUpload}
-                disabled={isUploading}
-                className="hidden"
-              />
-            </label>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleRefreshCloud}
+                disabled={isRefreshing}
+                className="px-3 py-2 bg-heritage-ivory-100 hover:bg-heritage-ivory-200 text-heritage-red-900 border border-heritage-gold-400 rounded-lg text-xs font-bold flex items-center space-x-1.5 transition disabled:opacity-60"
+                title="Làm mới kho Media trực tiếp từ Database Cloud"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 text-heritage-red-700 ${isRefreshing ? 'animate-spin' : ''}`} />
+                <span>{isRefreshing ? 'Đang tải...' : 'Làm mới Cloud'}</span>
+              </button>
+
+              <label className="px-4 py-2 bg-heritage-red-700 hover:bg-heritage-red-800 text-white rounded-lg text-xs font-bold flex items-center space-x-2 cursor-pointer shadow-sm transition">
+                <Upload className="w-4 h-4" />
+                <span>{isUploading ? 'Đang xử lý mã băm...' : 'Tải lên ảnh mới'}</span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handleSimulatedUpload}
+                  disabled={isUploading}
+                  className="hidden"
+                />
+              </label>
+            </div>
           </div>
 
           {uploadError && (

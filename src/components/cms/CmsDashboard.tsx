@@ -888,19 +888,50 @@ export const CmsDashboard: React.FC<CmsDashboardProps> = ({ isOpen, onClose }) =
     setTimeout(() => setCopiedMediaId(null), 2000);
   };
 
-  const handleDeleteMedia = (asset: MediaAsset) => {
-    const usingArticle = articles.find((a) => a.featured_image === asset.url);
+  const [isRefreshingMedia, setIsRefreshingMedia] = useState(false);
+
+  const handleRefreshMediaLibrary = async () => {
+    setIsRefreshingMedia(true);
+    try {
+      const latest = await fetchMediaFromCloud(true);
+      if (latest && latest.length > 0) {
+        setMediaAssets(latest);
+      }
+      setToastMsg({
+        type: 'success',
+        text: `Đã làm mới Kho Tư Liệu Media từ Database Cloud (${latest.length} tư liệu, mới nhất xếp đầu)!`,
+      });
+    } catch {
+      setToastMsg({ type: 'error', text: 'Không thể kết nối Cloud để làm mới kho Media.' });
+    } finally {
+      setIsRefreshingMedia(false);
+    }
+  };
+
+  const handleDeleteMedia = async (asset: MediaAsset) => {
+    const mediaTag = `media://${asset.id}`;
+    const usingArticle = articles.find(
+      (a) =>
+        a.featured_image === asset.url ||
+        a.featured_image === mediaTag ||
+        (a.content && (a.content.includes(mediaTag) || (asset.url && a.content.includes(asset.url))))
+    );
     if (usingArticle) {
-      alert(`[CẢNH BÁO AN TOÀN THAM CHIẾU]\nTài nguyên '${asset.name}' đang được sử dụng làm ảnh đại diện cho bài viết "${usingArticle.title}".\nHệ thống ngăn chặn xóa để bảo toàn liên kết hiển thị!`);
+      alert(`[CẢNH BÁO AN TOÀN THAM CHIẾU]\nTài nguyên '${asset.name}' đang được sử dụng trong bài viết "${usingArticle.title}".\nHệ thống ngăn chặn xóa để bảo toàn liên kết hiển thị!`);
       return;
     }
 
-    if (confirm(`Bạn có chắc chắn muốn xóa tệp '${asset.name}' khỏi kho tư liệu?`)) {
+    if (confirm(`Bạn có chắc chắn muốn xóa vĩnh viễn tệp '${asset.name}' khỏi Kho Tư Liệu và Database Cloud?`)) {
       const updated = mediaAssets.filter((a) => a.id !== asset.id);
       setMediaAssets(updated);
       saveStoredMedia(updated);
-      deleteMediaFromCloud(asset.id).catch((err) => console.warn('Lỗi xóa media trên cloud:', err));
-      setToastMsg({ type: 'info', text: `Đã xóa tệp ${asset.name} khỏi kho tư liệu và đồng bộ lên Cloud.` });
+      const cloudDeleted = await deleteMediaFromCloud(asset.id);
+      setToastMsg({
+        type: cloudDeleted ? 'success' : 'error',
+        text: cloudDeleted
+          ? `Đã xóa vĩnh viễn tệp "${asset.name}" khỏi thiết bị và Database Cloud!`
+          : `Đã xóa cục bộ nhưng chưa xóa được trên Cloud. Vui lòng kiểm tra kết nối mạng.`,
+      });
     }
   };
 
@@ -1927,17 +1958,30 @@ export const CmsDashboard: React.FC<CmsDashboardProps> = ({ isOpen, onClose }) =
                     </p>
                   </div>
 
-                  <label className="px-4 py-2.5 bg-heritage-red-700 hover:bg-heritage-red-800 text-white rounded-xl text-xs font-bold shadow-sm transition flex items-center space-x-2 cursor-pointer self-start sm:self-auto">
-                    <Upload className="w-4 h-4" />
-                    <span>{isUploadingMedia ? 'Đang mã hóa SHA-256...' : 'Tải lên ảnh mới'}</span>
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      onChange={handleMediaUpload}
-                      disabled={isUploadingMedia}
-                      className="hidden"
-                    />
-                  </label>
+                  <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                    <button
+                      type="button"
+                      onClick={handleRefreshMediaLibrary}
+                      disabled={isRefreshingMedia}
+                      className="px-3.5 py-2.5 bg-white hover:bg-heritage-ivory-100 text-heritage-red-900 border border-heritage-gold-400 rounded-xl text-xs font-bold shadow-xs transition flex items-center space-x-1.5 disabled:opacity-60"
+                      title="Làm mới danh sách ảnh trực tiếp từ Database Cloud"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 text-heritage-red-700 ${isRefreshingMedia ? 'animate-spin' : ''}`} />
+                      <span>{isRefreshingMedia ? 'Đang tải...' : 'Làm mới Cloud'}</span>
+                    </button>
+
+                    <label className="px-4 py-2.5 bg-heritage-red-700 hover:bg-heritage-red-800 text-white rounded-xl text-xs font-bold shadow-sm transition flex items-center space-x-2 cursor-pointer">
+                      <Upload className="w-4 h-4" />
+                      <span>{isUploadingMedia ? 'Đang mã hóa SHA-256...' : 'Tải lên ảnh mới'}</span>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        onChange={handleMediaUpload}
+                        disabled={isUploadingMedia}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
                 </div>
 
                 {/* Upload feedback */}

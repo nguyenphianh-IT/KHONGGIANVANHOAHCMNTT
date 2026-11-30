@@ -675,12 +675,16 @@ export async function handleDeleteCmsMedia(id: string): Promise<{
     }
 
     const existingAssets: MediaAsset[] = revs[0].data.assets;
-    const filteredAssets = existingAssets.filter((a) => a.id !== id && a.name !== id);
+    const removedAssets = existingAssets.filter((a) => a.id === id || a.name === id);
+    const filteredAssets = sortMediaAssetsNewestFirst(
+      existingAssets.filter((a) => a.id !== id && a.name !== id && !a.id?.startsWith('med-verify-'))
+    );
     const nowIso = new Date().toISOString();
 
-    await db
+    const { error: upErr } = await db
       .from('content_revisions')
       .update({
+        summary: `Kho lưu trữ ${filteredAssets.length} tư liệu hình ảnh và đa phương tiện đồng bộ`,
         data: {
           assets: filteredAssets,
           synced_at: nowIso,
@@ -688,6 +692,24 @@ export async function handleDeleteCmsMedia(id: string): Promise<{
         updated_at: nowIso,
       })
       .eq('id', revs[0].id);
+
+    if (upErr) {
+      return { success: false, error: upErr.message };
+    }
+
+    // Nếu tệp ảnh nằm trên Supabase Storage bucket 'documents' và không còn tư liệu nào khác trỏ chung URL, dọn luôn file vật lý
+    const storageMarker = '/storage/v1/object/public/documents/';
+    for (const rem of removedAssets) {
+      if (rem?.url && rem.url.includes(storageMarker)) {
+        const stillShared = filteredAssets.some((f) => f.url === rem.url);
+        if (!stillShared) {
+          const storagePath = decodeURIComponent(rem.url.split(storageMarker)[1] || '').split('?')[0];
+          if (storagePath) {
+            await db.storage.from('documents').remove([storagePath]).catch(() => {});
+          }
+        }
+      }
+    }
 
     return { success: true };
   } catch (err: any) {

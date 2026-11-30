@@ -919,6 +919,23 @@ export function getPublishedArticles(): ArticleData[] {
   return all.filter((a) => a.status === 'published');
 }
 
+export function sortMediaAssetsNewest(assets: MediaAsset[]): MediaAsset[] {
+  const getTs = (a: MediaAsset): number => {
+    if (a?.id && /^med-\d{10,}/.test(a.id)) {
+      const n = Number(a.id.split('-')[1]);
+      if (!isNaN(n) && n > 0) return n;
+    }
+    if (a?.created_at) {
+      const t = new Date(a.created_at.replace(' ', 'T')).getTime();
+      if (!isNaN(t)) return t;
+    }
+    return 0;
+  };
+  return [...assets]
+    .filter((a) => a && a.id && !a.id.startsWith('med-verify-'))
+    .sort((a, b) => getTs(b) - getTs(a));
+}
+
 // ------------------------------------------------------------------------------
 // MEDIA STORE METHODS
 // ------------------------------------------------------------------------------
@@ -927,27 +944,31 @@ export function getStoredMedia(): MediaAsset[] {
   try {
     const raw = localStorage.getItem(KEY_MEDIA);
     if (!raw) {
-      memoryMediaCache = DEFAULT_MEDIA_ASSETS;
+      const sortedDefaults = sortMediaAssetsNewest(DEFAULT_MEDIA_ASSETS);
+      memoryMediaCache = sortedDefaults;
       try {
-        localStorage.setItem(KEY_MEDIA, JSON.stringify(DEFAULT_MEDIA_ASSETS));
+        localStorage.setItem(KEY_MEDIA, JSON.stringify(sortedDefaults));
       } catch {
         // ignore quota error
       }
-      return DEFAULT_MEDIA_ASSETS;
+      return sortedDefaults;
     }
     const parsed = JSON.parse(raw);
-    memoryMediaCache = Array.isArray(parsed) ? parsed : DEFAULT_MEDIA_ASSETS;
+    memoryMediaCache = Array.isArray(parsed)
+      ? sortMediaAssetsNewest(parsed)
+      : sortMediaAssetsNewest(DEFAULT_MEDIA_ASSETS);
     return memoryMediaCache;
   } catch {
-    return DEFAULT_MEDIA_ASSETS;
+    return sortMediaAssetsNewest(DEFAULT_MEDIA_ASSETS);
   }
 }
 
 export function saveStoredMedia(assets: MediaAsset[]) {
-  memoryMediaCache = assets;
+  const normalized = sortMediaAssetsNewest(assets);
+  memoryMediaCache = normalized;
   // Luôn ghi bản nhẹ vào localStorage (không ghi 3.3MB ảnh Base64 gây tràn hạn mức 5MB làm mất bài viết!)
-  persistLightweightMediaToLocalStorage(assets);
-  window.dispatchEvent(new CustomEvent(EVENT_MEDIA_CHANGED, { detail: assets }));
+  persistLightweightMediaToLocalStorage(normalized);
+  window.dispatchEvent(new CustomEvent(EVENT_MEDIA_CHANGED, { detail: normalized }));
 }
 
 // ------------------------------------------------------------------------------
@@ -1163,6 +1184,7 @@ export function resolveMediaUrl(url?: string, extraAssets?: MediaAsset[]): strin
  * Lưu 1 MediaAsset lên Cloud Supabase (bảo đảm mọi thiết bị đều tải được)
  */
 export async function saveMediaToCloud(asset: MediaAsset): Promise<boolean> {
+  lastMediaCloudFetchTs = 0;
   try {
     const res = await fetch('/api/cms/media', {
       method: 'POST',
@@ -1184,7 +1206,7 @@ export async function saveMediaToCloud(asset: MediaAsset): Promise<boolean> {
       return direct.success === true;
     } catch {}
   }
-  return true;
+  return false;
 }
 
 /**
@@ -1192,6 +1214,7 @@ export async function saveMediaToCloud(asset: MediaAsset): Promise<boolean> {
  */
 export async function saveMediaBatchToCloud(assets: MediaAsset[]): Promise<boolean> {
   if (!assets || assets.length === 0) return true;
+  lastMediaCloudFetchTs = 0;
   try {
     const res = await fetch('/api/cms/media', {
       method: 'POST',
@@ -1213,7 +1236,7 @@ export async function saveMediaBatchToCloud(assets: MediaAsset[]): Promise<boole
       return direct.success === true;
     } catch {}
   }
-  return true;
+  return false;
 }
 
 let lastMediaCloudFetchTs = 0;
@@ -1279,6 +1302,7 @@ export async function fetchMediaFromCloud(forceFresh: boolean = false): Promise<
  * Xóa MediaAsset khỏi Cloud
  */
 export async function deleteMediaFromCloud(id: string): Promise<boolean> {
+  lastMediaCloudFetchTs = 0;
   try {
     const res = await fetch(`/api/cms/media?id=${encodeURIComponent(id)}`, {
       method: 'DELETE',
@@ -1298,7 +1322,7 @@ export async function deleteMediaFromCloud(id: string): Promise<boolean> {
       return direct.success === true;
     } catch {}
   }
-  return true;
+  return false;
 }
 
 // ------------------------------------------------------------------------------
