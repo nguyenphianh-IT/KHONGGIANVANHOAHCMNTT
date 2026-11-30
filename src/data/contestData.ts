@@ -1317,7 +1317,19 @@ export const SUPABASE_CONTEST_ITEM_ID = 'a0000000-0000-0000-0000-000000000001';
 /**
  * Tải danh sách Hội thi và Bài thi học sinh từ Supabase Cloud
  */
-export async function fetchSupabaseContestData(): Promise<{
+let inflightContestFetchPromise: Promise<{
+  success: boolean;
+  contests?: ContestInfo[];
+  submissions?: ContestSubmission[];
+  questions?: ContestQuestion[];
+  classes?: ClassInfo[];
+  roster?: Record<string, string[]>;
+  error?: string;
+}> | null = null;
+
+export async function fetchSupabaseContestData(options?: {
+  submissionsOnly?: boolean;
+}): Promise<{
   success: boolean;
   contests?: ContestInfo[];
   submissions?: ContestSubmission[];
@@ -1330,26 +1342,36 @@ export async function fetchSupabaseContestData(): Promise<{
     return { success: false, error: 'Chưa cấu hình kết nối Supabase' };
   }
 
+  const submissionsOnly = Boolean(options?.submissionsOnly);
+  if (!submissionsOnly && inflightContestFetchPromise) {
+    return inflightContestFetchPromise;
+  }
+
+  const runFetch = async () => {
   try {
+    const subsPromise = supabase
+      .from('contest_submissions')
+      .select('id, contest_id, student_name, student_class, score, total_questions, time_spent_seconds, submitted_at, award')
+      .order('score', { ascending: false });
+
     const [revResult, dbSubsResult] = await Promise.allSettled([
-      supabase
-        .from('content_revisions')
-        .select('id, title, status, data, version_number')
-        .eq('item_id', SUPABASE_CONTEST_ITEM_ID)
-        .eq('status', 'published')
-        .order('version_number', { ascending: false })
-        .limit(1)
-        .maybeSingle(),
-      supabase
-        .from('contest_submissions')
-        .select('*')
-        .order('score', { ascending: false })
+      submissionsOnly
+        ? Promise.resolve({ data: null, error: null })
+        : supabase
+            .from('content_revisions')
+            .select('id, title, status, data, version_number')
+            .eq('item_id', SUPABASE_CONTEST_ITEM_ID)
+            .eq('status', 'published')
+            .order('version_number', { ascending: false })
+            .limit(1)
+            .maybeSingle(),
+      subsPromise,
     ]);
 
     const data = revResult.status === 'fulfilled' ? revResult.value.data : null;
     const dbSubs = dbSubsResult.status === 'fulfilled' ? dbSubsResult.value.data : null;
 
-    // Chuyển đổi dữ liệu bảng contest_submissions
+    // Chuyển đổi dữ liệu bảng contest_submissions (lược bỏ cột answers nặng để tiết kiệm Egress)
     const tableSubs: ContestSubmission[] = [];
     if (Array.isArray(dbSubs) && dbSubs.length > 0) {
       dbSubs.forEach((row: any) => {
@@ -1363,7 +1385,6 @@ export async function fetchSupabaseContestData(): Promise<{
           timeSpentSeconds: Number(row.time_spent_seconds || 0),
           submittedAt: row.submitted_at,
           award: row.award,
-          answers: row.answers,
         });
       });
     }
@@ -1503,6 +1524,16 @@ export async function fetchSupabaseContestData(): Promise<{
     console.warn('[Supabase Fetch Exception]', err);
     return { success: false, error: err?.message || 'Lỗi kết nối máy chủ' };
   }
+  };
+
+  if (submissionsOnly) {
+    return runFetch();
+  }
+
+  inflightContestFetchPromise = runFetch().finally(() => {
+    inflightContestFetchPromise = null;
+  });
+  return inflightContestFetchPromise;
 }
 
 /**

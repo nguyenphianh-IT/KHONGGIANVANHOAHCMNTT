@@ -77,6 +77,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // ------------------------------------------------------------------------
     if (req.method === 'GET') {
       const id = req.query.id as string | undefined;
+      const isFresh = req.query?.fresh === '1' || Boolean(req.query?._t);
+      if (isFresh) {
+        res.setHeader('Cache-Control', 'private, no-store');
+      } else {
+        res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=600');
+      }
       const result = await handleGetCmsMedia(id);
       return res.status(result.success ? 200 : 404).json(result);
     }

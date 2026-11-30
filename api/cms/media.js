@@ -74,6 +74,8 @@ var getSupabaseAdmin = () => {
 
 // src/lib/cmsBackend.ts
 var SYSTEM_AUTHOR_ID = "c4821ce7-7c41-45d2-bb9d-ebf7b2228004";
+var RESERVED_CONTEST_ID = "a0000000-0000-0000-0000-000000000001";
+var RESERVED_RESOURCES_ID = "a0000000-0000-0000-0000-000000000002";
 var RESERVED_MEDIA_LIBRARY_ID = "a0000000-0000-0000-0000-000000000003";
 var RESERVED_DEPARTMENTS_ID = "a0000000-0000-0000-0000-000000000004";
 function toValidUuid(id) {
@@ -101,25 +103,47 @@ function toValidUuid(id) {
   const full = `${s1}${s2}${s3}${s4}`.substring(0, 32);
   return `${full.substring(0, 8)}-${full.substring(8, 12)}-4000-a000-${full.substring(16, 28)}`;
 }
+function sortMediaAssetsNewestFirst(list) {
+  const getOrderTs = (a) => {
+    if (a.id && /^med-\d{10,}/.test(a.id)) {
+      const n = Number(a.id.split("-")[1]);
+      if (!isNaN(n) && n > 0) return n;
+    }
+    if (a.created_at) {
+      const parsed = new Date(a.created_at.replace(" ", "T")).getTime();
+      if (!isNaN(parsed)) return parsed;
+    }
+    return 0;
+  };
+  return [...list].sort((a, b) => getOrderTs(b) - getOrderTs(a));
+}
 async function handleGetCmsMedia(mediaId) {
   if (!isSupabaseConfigured) {
     return { success: false, error: "Ch\u01B0a c\u1EA5u h\xECnh Supabase URL & Anon Key" };
   }
   const db = getSupabaseAdmin() || supabase;
+  const reservedCsv = `(${[
+    RESERVED_CONTEST_ID,
+    RESERVED_RESOURCES_ID,
+    RESERVED_MEDIA_LIBRARY_ID,
+    RESERVED_DEPARTMENTS_ID
+  ].join(",")})`;
   try {
     const { data: revs } = await db.from("content_revisions").select("data").eq("item_id", RESERVED_MEDIA_LIBRARY_ID).order("version_number", { ascending: false }).limit(1);
     let libraryAssets = [];
     if (revs && revs.length > 0 && revs[0].data && Array.isArray(revs[0].data.assets)) {
-      libraryAssets = revs[0].data.assets;
+      libraryAssets = revs[0].data.assets.filter(
+        (a) => a && a.id && !a.id.startsWith("med-verify-")
+      );
     }
     if (mediaId) {
       const foundInLib = libraryAssets.find((a) => a.id === mediaId || a.name === mediaId);
       if (foundInLib) {
         return { success: true, asset: foundInLib };
       }
-      const { data: articleRevs2 } = await db.from("content_revisions").select("data").order("updated_at", { ascending: false });
-      if (articleRevs2) {
-        for (const rev of articleRevs2) {
+      const { data: articleRevs } = await db.from("content_revisions").select("data").not("item_id", "in", reservedCsv).neq("status", "archived").order("updated_at", { ascending: false });
+      if (articleRevs) {
+        for (const rev of articleRevs) {
           if (rev.data && Array.isArray(rev.data.media_assets)) {
             const foundInArt = rev.data.media_assets.find(
               (a) => a.id === mediaId || a.name === mediaId
@@ -132,23 +156,7 @@ async function handleGetCmsMedia(mediaId) {
       }
       return { success: false, error: "Kh\xF4ng t\xECm th\u1EA5y t\u01B0 li\u1EC7u media" };
     }
-    const { data: articleRevs } = await db.from("content_revisions").select("data").order("updated_at", { ascending: false });
-    const assetMap = /* @__PURE__ */ new Map();
-    for (const a of libraryAssets) {
-      if (a && a.id) assetMap.set(a.id, a);
-    }
-    if (articleRevs) {
-      for (const rev of articleRevs) {
-        if (rev.data && Array.isArray(rev.data.media_assets)) {
-          for (const a of rev.data.media_assets) {
-            if (a && a.id && !assetMap.has(a.id)) {
-              assetMap.set(a.id, a);
-            }
-          }
-        }
-      }
-    }
-    return { success: true, assets: Array.from(assetMap.values()) };
+    return { success: true, assets: sortMediaAssetsNewestFirst(libraryAssets) };
   } catch (err) {
     console.error("[handleGetCmsMedia Exception]", err);
     return { success: false, error: err?.message || "L\u1ED7i truy v\u1EA5n media t\u1EEB Cloud" };
@@ -189,13 +197,15 @@ async function handleSaveCmsMedia(newAssets) {
       existingAssets = existingRev.data.assets;
     }
     const assetMap = /* @__PURE__ */ new Map();
-    for (const a of existingAssets) {
-      if (a && a.id) assetMap.set(a.id, a);
-    }
     for (const a of toAdd) {
-      if (a && a.id) assetMap.set(a.id, a);
+      if (a && a.id && !a.id.startsWith("med-verify-")) assetMap.set(a.id, a);
     }
-    const mergedAssets = Array.from(assetMap.values());
+    for (const a of existingAssets) {
+      if (a && a.id && !a.id.startsWith("med-verify-") && !assetMap.has(a.id)) {
+        assetMap.set(a.id, a);
+      }
+    }
+    const mergedAssets = sortMediaAssetsNewestFirst(Array.from(assetMap.values()));
     const revId = existingRev ? existingRev.id : toValidUuid("rev-media-library");
     const versionNumber = (existingRev?.version_number || 0) + 1;
     const { error: revErr } = await db.from("content_revisions").upsert(
@@ -576,6 +586,12 @@ async function handler(req, res) {
     }
     if (req.method === "GET") {
       const id = req.query.id;
+      const isFresh = req.query?.fresh === "1" || Boolean(req.query?._t);
+      if (isFresh) {
+        res.setHeader("Cache-Control", "private, no-store");
+      } else {
+        res.setHeader("Cache-Control", "public, s-maxage=120, stale-while-revalidate=600");
+      }
       const result = await handleGetCmsMedia(id);
       return res.status(result.success ? 200 : 404).json(result);
     }

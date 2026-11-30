@@ -62,8 +62,11 @@ export function generateSlug(title: string): string {
 
 /**
  * GET ALL CMS Articles from Supabase (Including Drafts, Pending Review, Published, Rejected)
+ * Filter out large system containers & archived revisions directly at the PostgreSQL layer to minimize Egress.
  */
-export async function handleGetCmsArticles(): Promise<{
+export async function handleGetCmsArticles(options?: {
+  publishedOnly?: boolean;
+}): Promise<{
   success: boolean;
   articles?: ArticleData[];
   total?: number;
@@ -74,12 +77,19 @@ export async function handleGetCmsArticles(): Promise<{
   }
 
   const db = getSupabaseAdmin() || supabase;
+  const reservedCsv = `(${[
+    RESERVED_CONTEST_ID,
+    RESERVED_RESOURCES_ID,
+    RESERVED_MEDIA_LIBRARY_ID,
+    RESERVED_DEPARTMENTS_ID,
+  ].join(',')})`;
 
   try {
-    // 1. Fetch content_items to check soft-delete status
+    // 1. Fetch content_items to check soft-delete status (exclude system containers)
     const { data: itemsData, error: itemsErr } = await db
       .from('content_items')
-      .select('id, slug, is_deleted, published_revision_id, latest_draft_revision_id');
+      .select('id, slug, is_deleted, published_revision_id, latest_draft_revision_id')
+      .not('id', 'in', reservedCsv);
 
     if (itemsErr) {
       console.warn('[handleGetCmsArticles items error]', itemsErr.message);
@@ -94,11 +104,19 @@ export async function handleGetCmsArticles(): Promise<{
       }
     }
 
-    // 2. Fetch all content_revisions
-    const { data: revsData, error: revsErr } = await db
+    // 2. Fetch content_revisions (SQL-level exclusion of Media Library, Contest & Archived rows)
+    let revsQuery = db
       .from('content_revisions')
       .select('id, item_id, title, summary, data, status, created_at, updated_at, author_id')
+      .not('item_id', 'in', reservedCsv)
+      .neq('status', 'archived')
       .order('updated_at', { ascending: false });
+
+    if (options?.publishedOnly) {
+      revsQuery = revsQuery.eq('status', 'published');
+    }
+
+    const { data: revsData, error: revsErr } = await revsQuery;
 
     if (revsErr) {
       return { success: false, error: `Lỗi truy vấn revisions: ${revsErr.message}` };
@@ -294,6 +312,9 @@ export async function handleSaveCmsArticle(article: ArticleData): Promise<{
       ? article.media_assets
       : (Array.isArray(existingData.media_assets) ? existingData.media_assets : []);
 
+    const preserveTs = Boolean((article as any).preserve_updated_at && article.updated_at);
+    const effectiveUpdatedAt = preserveTs ? article.updated_at! : nowIso;
+
     // 3. Upsert content_revisions
     const revPayload: Record<string, any> = {
       id: revId,
@@ -324,13 +345,13 @@ export async function handleSaveCmsArticle(article: ArticleData): Promise<{
         is_featured_hero: article.is_featured_hero !== undefined ? !!article.is_featured_hero : (existingData.is_featured_hero || false),
         synced_at: nowIso,
       },
-      updated_at: nowIso,
+      updated_at: effectiveUpdatedAt,
     };
 
-    if (article.status === 'published') {
+    if (article.status === 'published' && !preserveTs) {
       revPayload.reviewed_at = nowIso;
       revPayload.reviewed_by = SYSTEM_AUTHOR_ID;
-    } else if (article.status === 'pending') {
+    } else if (article.status === 'pending' && !preserveTs) {
       revPayload.submitted_at = nowIso;
     }
 
@@ -347,12 +368,12 @@ export async function handleSaveCmsArticle(article: ArticleData): Promise<{
     if (article.status === 'published') {
       await db
         .from('content_items')
-        .update({ published_revision_id: revId, latest_draft_revision_id: null, updated_at: nowIso })
+        .update({ published_revision_id: revId, latest_draft_revision_id: null, updated_at: effectiveUpdatedAt })
         .eq('id', itemId);
     } else {
       await db
         .from('content_items')
-        .update({ latest_draft_revision_id: revId, updated_at: nowIso })
+        .update({ latest_draft_revision_id: revId, updated_at: effectiveUpdatedAt })
         .eq('id', itemId);
     }
 
@@ -360,7 +381,7 @@ export async function handleSaveCmsArticle(article: ArticleData): Promise<{
       ...article,
       id: rawId,
       slug: itemPayload.slug,
-      updated_at: nowIso,
+      updated_at: effectiveUpdatedAt,
     };
 
     return {
@@ -423,8 +444,24 @@ export async function handleDeleteCmsArticle(articleId: string): Promise<{
   }
 }
 
+function sortMediaAssetsNewestFirst(list: MediaAsset[]): MediaAsset[] {
+  const getOrderTs = (a: MediaAsset): number => {
+    if (a.id && /^med-\d{10,}/.test(a.id)) {
+      const n = Number(a.id.split('-')[1]);
+      if (!isNaN(n) && n > 0) return n;
+    }
+    if (a.created_at) {
+      const parsed = new Date(a.created_at.replace(' ', 'T')).getTime();
+      if (!isNaN(parsed)) return parsed;
+    }
+    return 0;
+  };
+  return [...list].sort((a, b) => getOrderTs(b) - getOrderTs(a));
+}
+
 /**
- * GET Media Assets from Supabase Cloud Media Library & Article Revisions
+ * GET Media Assets from Supabase Cloud Media Library
+ * Eliminates duplicate full-table scans on content_revisions to save Egress.
  */
 export async function handleGetCmsMedia(mediaId?: string): Promise<{
   success: boolean;
@@ -436,8 +473,15 @@ export async function handleGetCmsMedia(mediaId?: string): Promise<{
     return { success: false, error: 'Chưa cấu hình Supabase URL & Anon Key' };
   }
   const db = getSupabaseAdmin() || supabase;
+  const reservedCsv = `(${[
+    RESERVED_CONTEST_ID,
+    RESERVED_RESOURCES_ID,
+    RESERVED_MEDIA_LIBRARY_ID,
+    RESERVED_DEPARTMENTS_ID,
+  ].join(',')})`;
+
   try {
-    // 1. Fetch from RESERVED_MEDIA_LIBRARY_ID
+    // 1. Fetch single central Media Library row
     const { data: revs } = await db
       .from('content_revisions')
       .select('data')
@@ -447,7 +491,9 @@ export async function handleGetCmsMedia(mediaId?: string): Promise<{
 
     let libraryAssets: MediaAsset[] = [];
     if (revs && revs.length > 0 && revs[0].data && Array.isArray(revs[0].data.assets)) {
-      libraryAssets = revs[0].data.assets;
+      libraryAssets = revs[0].data.assets.filter(
+        (a: MediaAsset) => a && a.id && !a.id.startsWith('med-verify-')
+      );
     }
 
     // Nếu tìm kiếm 1 media cụ thể
@@ -457,10 +503,12 @@ export async function handleGetCmsMedia(mediaId?: string): Promise<{
         return { success: true, asset: foundInLib };
       }
 
-      // Quét thêm trong các revisions bài viết để không bao giờ bị lỡ
+      // Chỉ khi không có trong thư viện trung tâm mới tra cứu dự phòng trong các bài viết (loại trừ container hệ thống)
       const { data: articleRevs } = await db
         .from('content_revisions')
         .select('data')
+        .not('item_id', 'in', reservedCsv)
+        .neq('status', 'archived')
         .order('updated_at', { ascending: false });
 
       if (articleRevs) {
@@ -478,29 +526,7 @@ export async function handleGetCmsMedia(mediaId?: string): Promise<{
       return { success: false, error: 'Không tìm thấy tư liệu media' };
     }
 
-    // Nạp toàn bộ kho media: gộp giữa thư viện trung tâm và mọi bài viết
-    const { data: articleRevs } = await db
-      .from('content_revisions')
-      .select('data')
-      .order('updated_at', { ascending: false });
-
-    const assetMap = new Map<string, MediaAsset>();
-    for (const a of libraryAssets) {
-      if (a && a.id) assetMap.set(a.id, a);
-    }
-    if (articleRevs) {
-      for (const rev of articleRevs) {
-        if (rev.data && Array.isArray(rev.data.media_assets)) {
-          for (const a of rev.data.media_assets) {
-            if (a && a.id && !assetMap.has(a.id)) {
-              assetMap.set(a.id, a);
-            }
-          }
-        }
-      }
-    }
-
-    return { success: true, assets: Array.from(assetMap.values()) };
+    return { success: true, assets: sortMediaAssetsNewestFirst(libraryAssets) };
   } catch (err: any) {
     console.error('[handleGetCmsMedia Exception]', err);
     return { success: false, error: err?.message || 'Lỗi truy vấn media từ Cloud' };
@@ -573,14 +599,16 @@ export async function handleSaveCmsMedia(newAssets: MediaAsset | MediaAsset[]): 
     }
 
     const assetMap = new Map<string, MediaAsset>();
-    for (const a of existingAssets) {
-      if (a && a.id) assetMap.set(a.id, a);
-    }
     for (const a of toAdd) {
-      if (a && a.id) assetMap.set(a.id, a);
+      if (a && a.id && !a.id.startsWith('med-verify-')) assetMap.set(a.id, a);
+    }
+    for (const a of existingAssets) {
+      if (a && a.id && !a.id.startsWith('med-verify-') && !assetMap.has(a.id)) {
+        assetMap.set(a.id, a);
+      }
     }
 
-    const mergedAssets = Array.from(assetMap.values());
+    const mergedAssets = sortMediaAssetsNewestFirst(Array.from(assetMap.values()));
     const revId = existingRev ? existingRev.id : toValidUuid('rev-media-library');
     const versionNumber = (existingRev?.version_number || 0) + 1;
 

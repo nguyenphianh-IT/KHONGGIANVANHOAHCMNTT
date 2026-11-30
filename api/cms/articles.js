@@ -107,13 +107,19 @@ function generateSlug(title) {
   if (!title) return `bai-viet-${Date.now()}`;
   return title.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || `bai-viet-${Date.now()}`;
 }
-async function handleGetCmsArticles() {
+async function handleGetCmsArticles(options) {
   if (!isSupabaseConfigured) {
     return { success: false, error: "Ch\u01B0a c\u1EA5u h\xECnh Supabase URL & Anon Key" };
   }
   const db = getSupabaseAdmin() || supabase;
+  const reservedCsv = `(${[
+    RESERVED_CONTEST_ID,
+    RESERVED_RESOURCES_ID,
+    RESERVED_MEDIA_LIBRARY_ID,
+    RESERVED_DEPARTMENTS_ID
+  ].join(",")})`;
   try {
-    const { data: itemsData, error: itemsErr } = await db.from("content_items").select("id, slug, is_deleted, published_revision_id, latest_draft_revision_id");
+    const { data: itemsData, error: itemsErr } = await db.from("content_items").select("id, slug, is_deleted, published_revision_id, latest_draft_revision_id").not("id", "in", reservedCsv);
     if (itemsErr) {
       console.warn("[handleGetCmsArticles items error]", itemsErr.message);
     }
@@ -125,7 +131,11 @@ async function handleGetCmsArticles() {
         if (item.slug) itemSlugMap.set(item.id, item.slug);
       }
     }
-    const { data: revsData, error: revsErr } = await db.from("content_revisions").select("id, item_id, title, summary, data, status, created_at, updated_at, author_id").order("updated_at", { ascending: false });
+    let revsQuery = db.from("content_revisions").select("id, item_id, title, summary, data, status, created_at, updated_at, author_id").not("item_id", "in", reservedCsv).neq("status", "archived").order("updated_at", { ascending: false });
+    if (options?.publishedOnly) {
+      revsQuery = revsQuery.eq("status", "published");
+    }
+    const { data: revsData, error: revsErr } = await revsQuery;
     if (revsErr) {
       return { success: false, error: `L\u1ED7i truy v\u1EA5n revisions: ${revsErr.message}` };
     }
@@ -254,6 +264,8 @@ async function handleSaveCmsArticle(article) {
     const safeSummary = article.summary !== void 0 && article.summary !== "" ? article.summary : existingRev?.summary || "";
     const safeFeaturedImage = article.featured_image !== void 0 && article.featured_image !== "" ? article.featured_image : existingData.featured_image || "";
     const safeMediaAssets = Array.isArray(article.media_assets) && article.media_assets.length > 0 ? article.media_assets : Array.isArray(existingData.media_assets) ? existingData.media_assets : [];
+    const preserveTs = Boolean(article.preserve_updated_at && article.updated_at);
+    const effectiveUpdatedAt = preserveTs ? article.updated_at : nowIso;
     const revPayload = {
       id: revId,
       item_id: itemId,
@@ -283,12 +295,12 @@ async function handleSaveCmsArticle(article) {
         is_featured_hero: article.is_featured_hero !== void 0 ? !!article.is_featured_hero : existingData.is_featured_hero || false,
         synced_at: nowIso
       },
-      updated_at: nowIso
+      updated_at: effectiveUpdatedAt
     };
-    if (article.status === "published") {
+    if (article.status === "published" && !preserveTs) {
       revPayload.reviewed_at = nowIso;
       revPayload.reviewed_by = SYSTEM_AUTHOR_ID;
-    } else if (article.status === "pending") {
+    } else if (article.status === "pending" && !preserveTs) {
       revPayload.submitted_at = nowIso;
     }
     const { error: revErr } = await db.from("content_revisions").upsert(revPayload, { onConflict: "id" });
@@ -297,15 +309,15 @@ async function handleSaveCmsArticle(article) {
       return { success: false, error: `L\u1ED7i l\u01B0u revision b\xE0i vi\u1EBFt: ${revErr.message}` };
     }
     if (article.status === "published") {
-      await db.from("content_items").update({ published_revision_id: revId, latest_draft_revision_id: null, updated_at: nowIso }).eq("id", itemId);
+      await db.from("content_items").update({ published_revision_id: revId, latest_draft_revision_id: null, updated_at: effectiveUpdatedAt }).eq("id", itemId);
     } else {
-      await db.from("content_items").update({ latest_draft_revision_id: revId, updated_at: nowIso }).eq("id", itemId);
+      await db.from("content_items").update({ latest_draft_revision_id: revId, updated_at: effectiveUpdatedAt }).eq("id", itemId);
     }
     const syncedArticle = {
       ...article,
       id: rawId,
       slug: itemPayload.slug,
-      updated_at: nowIso
+      updated_at: effectiveUpdatedAt
     };
     return {
       success: true,
@@ -351,7 +363,14 @@ async function handler(req, res) {
   }
   try {
     if (req.method === "GET") {
-      const result = await handleGetCmsArticles();
+      const publishedOnly = req.query?.published === "1" || req.query?.published === "true";
+      const isFresh = req.query?.fresh === "1" || req.query?.scope === "all" || Boolean(req.query?._t);
+      if (isFresh) {
+        res.setHeader("Cache-Control", "private, no-store");
+      } else {
+        res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
+      }
+      const result = await handleGetCmsArticles({ publishedOnly });
       return res.status(result.success ? 200 : 500).json(result);
     }
     if (req.method === "POST") {

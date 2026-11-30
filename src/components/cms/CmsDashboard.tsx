@@ -25,7 +25,7 @@ import {
   EVENT_ARTICLES_CHANGED, EVENT_MEDIA_CHANGED,
   CMS_CATEGORIES, getCategoryLabel, normalizeCategoryToHomepage,
   saveArticleToCloud, fetchArticlesFromSupabase, unpublishArticleInCloud, deleteArticleInCloud,
-  saveMediaToCloud, fetchMediaFromCloud, retrySyncPendingArticlesToCloud,
+  saveMediaToCloud, fetchMediaFromCloud, deleteMediaFromCloud, retrySyncPendingArticlesToCloud,
   getFeaturedHeroArticleId, setFeaturedHeroArticleId, EVENT_FEATURED_HERO_CHANGED
 } from '../../lib/cmsStore';
 import {
@@ -123,15 +123,15 @@ export const CmsDashboard: React.FC<CmsDashboardProps> = ({ isOpen, onClose }) =
     if (!isOpen) return;
     let isMounted = true;
 
-    // 1. Đồng bộ bài viết và media kèm theo
-    fetchArticlesFromSupabase().then((res) => {
+    // 1. Đồng bộ toàn bộ bài viết (bao gồm cả draft, pending, published, rejected)
+    fetchArticlesFromSupabase({ includeDrafts: true, forceFresh: true }).then((res) => {
       if (isMounted && res.success && res.articles) {
         setArticles(res.articles);
         setIsCloudSynced(true);
       }
     });
 
-    // 2. Kéo kho media mới nhất từ Cloud (không đẩy lại toàn bộ media cũ 3MB gây nghẽn băng thông)
+    // 2. Kéo kho media mới nhất từ Cloud
     fetchMediaFromCloud().catch(() => {});
 
     return () => {
@@ -139,12 +139,22 @@ export const CmsDashboard: React.FC<CmsDashboardProps> = ({ isOpen, onClose }) =
     };
   }, [isOpen]);
 
-  // Tự động đồng bộ bài viết mới nhất từ Cloud mỗi khi chuyển sang Hàng Đợi Duyệt 4 Mắt hoặc Quản Lý Bài Viết
+  // Tự động đồng bộ bài viết / kho media mới nhất từ Cloud khi chuyển tab trong CMS
   useEffect(() => {
     if (!isOpen) return;
-    if (activeNav === 'pending' || activeNav === 'articles' || activeNav === 'published' || activeNav === 'overview') {
+    if (activeNav === 'media') {
+      fetchMediaFromCloud(true)
+        .then((latestMedia) => {
+          if (latestMedia && latestMedia.length > 0) {
+            setMediaAssets(latestMedia);
+          }
+        })
+        .catch(() => {});
+      return;
+    }
+    if (activeNav === 'pending' || activeNav === 'articles' || activeNav === 'published') {
       let active = true;
-      fetchArticlesFromSupabase().then((res) => {
+      fetchArticlesFromSupabase({ includeDrafts: true, forceFresh: true }).then((res) => {
         if (active && res.success && res.articles) {
           setArticles(res.articles);
           setIsCloudSynced(true);
@@ -161,8 +171,8 @@ export const CmsDashboard: React.FC<CmsDashboardProps> = ({ isOpen, onClose }) =
     setIsSyncing(true);
     try {
       const pushSummary = await retrySyncPendingArticlesToCloud();
-      const res = await fetchArticlesFromSupabase();
-      await fetchMediaFromCloud();
+      const res = await fetchArticlesFromSupabase({ includeDrafts: true, forceFresh: true });
+      await fetchMediaFromCloud(true);
 
       if (res.success && res.articles) {
         setArticles(res.articles);
@@ -889,7 +899,8 @@ export const CmsDashboard: React.FC<CmsDashboardProps> = ({ isOpen, onClose }) =
       const updated = mediaAssets.filter((a) => a.id !== asset.id);
       setMediaAssets(updated);
       saveStoredMedia(updated);
-      setToastMsg({ type: 'info', text: `Đã xóa tệp ${asset.name} khỏi kho tư liệu.` });
+      deleteMediaFromCloud(asset.id).catch((err) => console.warn('Lỗi xóa media trên cloud:', err));
+      setToastMsg({ type: 'info', text: `Đã xóa tệp ${asset.name} khỏi kho tư liệu và đồng bộ lên Cloud.` });
     }
   };
 

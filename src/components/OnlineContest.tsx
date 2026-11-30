@@ -179,7 +179,7 @@ export const OnlineContest: React.FC = () => {
         if (res.success) {
           setCloudSyncStatus('synced');
           setCloudSyncMessage(res.message || 'Đã lưu thành công bài thi lên Database Cloud!');
-          fetchSupabaseContestData().then((cData) => {
+          fetchSupabaseContestData({ submissionsOnly: true }).then((cData) => {
             if (cData.success && cData.submissions) {
               setSubmissions(cData.submissions);
             }
@@ -261,12 +261,29 @@ export const OnlineContest: React.FC = () => {
     return () => { isMounted = false; };
   }, []);
 
-  // Tự động Polling cập nhật kết quả Bảng Vàng & Bảng Xếp Hạng từ Database mỗi 35 giây (Realtime Auto-Sync)
+  // Theo dõi xem khu vực Hội thi có đang hiển thị trên màn hình người dùng hay không (tiết kiệm Egress tối đa)
+  const isContestVisibleRef = useRef<boolean>(false);
+  useEffect(() => {
+    const el = contestContainerRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const obs = new IntersectionObserver(
+      (entries) => {
+        isContestVisibleRef.current = Boolean(entries[0]?.isIntersecting);
+      },
+      { threshold: 0.1 }
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+
+  // Tự động cập nhật kết quả Bảng Vàng nhẹ nhàng mỗi 120 giây CHỈ KHI tab đang mở VÀ người dùng đang xem vùng Hội thi
   useEffect(() => {
     const pollInterval = setInterval(async () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (!isContestVisibleRef.current && screen !== 'leaderboard') return;
       if (screen === 'intro' || screen === 'leaderboard') {
         try {
-          const res = await fetchSupabaseContestData();
+          const res = await fetchSupabaseContestData({ submissionsOnly: true });
           if (res.success && res.submissions) {
             setSubmissions((prev) => {
               if (res.submissions!.length !== prev.length || res.submissions![0]?.id !== prev[0]?.id) {
@@ -280,7 +297,7 @@ export const OnlineContest: React.FC = () => {
           console.warn('[OnlineContest Auto Polling Warning]', e);
         }
       }
-    }, 35000);
+    }, 120000);
     return () => clearInterval(pollInterval);
   }, [screen]);
 

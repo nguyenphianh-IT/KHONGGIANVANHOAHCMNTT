@@ -1216,51 +1216,63 @@ export async function saveMediaBatchToCloud(assets: MediaAsset[]): Promise<boole
   return true;
 }
 
+let lastMediaCloudFetchTs = 0;
+let inflightMediaPromise: Promise<MediaAsset[]> | null = null;
+
 /**
- * Tải toàn bộ MediaAssets từ Cloud về kho media cục bộ
+ * Tải toàn bộ MediaAssets từ Cloud về kho media cục bộ (có bộ đệm chống gọi lặp gây tốn Egress)
  */
-export async function fetchMediaFromCloud(): Promise<MediaAsset[]> {
-  let cloudAssets: MediaAsset[] | undefined;
-  try {
-    const res = await fetch('/api/cms/media');
-    if (res.ok) {
-      const json = await res.json();
-      if (json.success && Array.isArray(json.assets)) {
-        cloudAssets = json.assets;
-      }
-    }
-  } catch (err) {
-    console.warn('[fetchMediaFromCloud API error]', err);
+export async function fetchMediaFromCloud(forceFresh: boolean = false): Promise<MediaAsset[]> {
+  if (!forceFresh && Date.now() - lastMediaCloudFetchTs < 60000 && memoryMediaCache) {
+    return memoryMediaCache;
+  }
+  if (inflightMediaPromise) {
+    return inflightMediaPromise;
   }
 
-  if (!cloudAssets && isSupabaseConfigured) {
+  inflightMediaPromise = (async () => {
+    let cloudAssets: MediaAsset[] | undefined;
     try {
-      const { handleGetCmsMedia } = await import('./cmsBackend');
-      const direct = await handleGetCmsMedia();
-      if (direct.success && Array.isArray(direct.assets)) {
-        cloudAssets = direct.assets;
+      const endpoint = forceFresh ? '/api/cms/media?fresh=1' : '/api/cms/media';
+      const res = await fetch(endpoint);
+      if (res.ok) {
+        const json = await res.json();
+        if (json.success && Array.isArray(json.assets)) {
+          cloudAssets = json.assets;
+        }
       }
-    } catch {}
-  }
-
-  if (cloudAssets && cloudAssets.length > 0) {
-    const currentLocal = getStoredMedia();
-    const mediaMap = new Map(currentLocal.map((m) => [m.id, m]));
-    let hasChanges = false;
-    for (const ca of cloudAssets) {
-      if (ca && ca.id && !mediaMap.has(ca.id)) {
-        mediaMap.set(ca.id, ca);
-        hasChanges = true;
-      }
+    } catch (err) {
+      console.warn('[fetchMediaFromCloud API error]', err);
     }
-    if (hasChanges) {
-      const merged = Array.from(mediaMap.values());
+
+    if (!cloudAssets && isSupabaseConfigured) {
+      try {
+        const { handleGetCmsMedia } = await import('./cmsBackend');
+        const direct = await handleGetCmsMedia();
+        if (direct.success && Array.isArray(direct.assets)) {
+          cloudAssets = direct.assets;
+        }
+      } catch {}
+    }
+
+    if (cloudAssets && cloudAssets.length > 0) {
+      lastMediaCloudFetchTs = Date.now();
+      const cloudFiltered = cloudAssets.filter((a) => a && a.id && !a.id.startsWith('med-verify-'));
+      const cloudIdSet = new Set(cloudFiltered.map((a) => a.id));
+
+      // Chỉ giữ lại các ảnh mặc định tĩnh (/images/...) nếu chưa có trong danh sách Cloud,
+      // đồng thời tin tưởng hoàn toàn thứ tự mới nhất lên đầu & danh sách xóa từ Cloud!
+      const staticFallbacks = DEFAULT_MEDIA_ASSETS.filter((d) => !cloudIdSet.has(d.id));
+      const merged = [...cloudFiltered, ...staticFallbacks];
       saveStoredMedia(merged);
       return merged;
     }
-    return currentLocal;
-  }
-  return getStoredMedia();
+    return getStoredMedia();
+  })().finally(() => {
+    inflightMediaPromise = null;
+  });
+
+  return inflightMediaPromise;
 }
 
 /**
@@ -1571,24 +1583,43 @@ export async function retrySyncPendingArticlesToCloud(): Promise<{
   return { attempted: targets.length, synced, failed };
 }
 
-export async function fetchArticlesFromSupabase(): Promise<{
+let lastPublicArticlesFetchTs = 0;
+
+export async function fetchArticlesFromSupabase(options?: {
+  includeDrafts?: boolean;
+  forceFresh?: boolean;
+}): Promise<{
   success: boolean;
   articles?: ArticleData[];
   error?: string;
 }> {
+  const includeDrafts = Boolean(options?.includeDrafts);
+  const forceFresh = Boolean(options?.forceFresh);
+
+  // Bộ đệm RAM 45 giây cho lượt tải trang công khai để không gọi lặp khi chuyển mục
+  if (!includeDrafts && !forceFresh && Date.now() - lastPublicArticlesFetchTs < 45000 && memoryArticlesCache) {
+    return { success: true, articles: getStoredArticles() };
+  }
+
   // Gộp các lệnh gọi đồng bộ đồng thời (tránh 4 component chạy song song ghi đè lẫn nhau)
-  if (inflightFetchArticlesPromise) {
+  if (inflightFetchArticlesPromise && !forceFresh) {
     return inflightFetchArticlesPromise;
   }
 
-  inflightFetchArticlesPromise = _executeFetchArticlesFromSupabase().finally(() => {
-    inflightFetchArticlesPromise = null;
+  const runPromise = _executeFetchArticlesFromSupabase({ includeDrafts, forceFresh }).finally(() => {
+    if (inflightFetchArticlesPromise === runPromise) {
+      inflightFetchArticlesPromise = null;
+    }
   });
+  inflightFetchArticlesPromise = runPromise;
 
-  return inflightFetchArticlesPromise;
+  return runPromise;
 }
 
-async function _executeFetchArticlesFromSupabase(): Promise<{
+async function _executeFetchArticlesFromSupabase(options: {
+  includeDrafts: boolean;
+  forceFresh: boolean;
+}): Promise<{
   success: boolean;
   articles?: ArticleData[];
   error?: string;
@@ -1596,41 +1627,56 @@ async function _executeFetchArticlesFromSupabase(): Promise<{
   let cloudArticles: ArticleData[] | undefined;
   let fetchedFromFullCmsApi = false;
 
-  // 1. Kênh 1: Kéo toàn bộ danh sách bài viết qua Serverless API (lấy cả draft, pending, published, rejected)
+  // 1. Kênh 1: Kéo danh sách bài viết qua Serverless API
+  // - Người đọc trang chủ: dùng ?published=1 (tận dụng Vercel Edge Cache s-maxage=60, không tốn Egress Supabase)
+  // - Cán bộ trong CMS Dashboard: dùng ?scope=all&fresh=1 để lấy tức thời cả draft, pending, published, rejected
   try {
-    const res = await fetch(`/api/cms/articles?_t=${Date.now()}`, {
-      cache: 'no-store',
-    });
+    const apiUrl = options.includeDrafts
+      ? `/api/cms/articles?scope=all&fresh=1&_t=${Date.now()}`
+      : options.forceFresh
+      ? `/api/cms/articles?published=1&fresh=1`
+      : '/api/cms/articles?published=1';
+
+    const res = await fetch(apiUrl, options.includeDrafts || options.forceFresh ? { cache: 'no-store' } : undefined);
     if (res.ok) {
       const json = await res.json();
       if (json.success && Array.isArray(json.articles)) {
         cloudArticles = json.articles;
-        fetchedFromFullCmsApi = true;
+        fetchedFromFullCmsApi = options.includeDrafts;
+        if (!options.includeDrafts) {
+          lastPublicArticlesFetchTs = Date.now();
+        }
       }
     }
   } catch (apiErr) {
     console.warn('[fetchArticlesFromSupabase API error]', apiErr);
   }
 
-  // 2. Kênh 2: Dự phòng truy vấn trực tiếp cmsBackend nếu API chưa sẵn sàng
+  // 2. Kênh 2: Dự phòng truy vấn trực tiếp cmsBackend nếu API chưa sẵn sàng (môi trường vite dev)
   if (!cloudArticles && isSupabaseConfigured) {
     try {
       const { handleGetCmsArticles } = await import('./cmsBackend');
-      const directRes = await handleGetCmsArticles();
+      const directRes = await handleGetCmsArticles({ publishedOnly: !options.includeDrafts });
       if (directRes.success && Array.isArray(directRes.articles)) {
         cloudArticles = directRes.articles;
+        if (!options.includeDrafts) {
+          lastPublicArticlesFetchTs = Date.now();
+        }
       }
     } catch (directErr) {
       console.warn('[fetchArticlesFromSupabase direct error]', directErr);
     }
   }
 
-  // 3. Kênh 3: Dự phòng đọc published từ bảng content_revisions trực tiếp
+  // 3. Kênh 3: Dự phòng đọc published từ bảng content_revisions trực tiếp (CÓ lọc loại trừ container hệ thống)
   if (!cloudArticles && isSupabaseConfigured) {
     try {
+      const reservedIds = '(a0000000-0000-0000-0000-000000000001,a0000000-0000-0000-0000-000000000002,a0000000-0000-0000-0000-000000000003,a0000000-0000-0000-0000-000000000004)';
       const { data, error } = await supabase
         .from('content_revisions')
         .select('id, item_id, title, summary, data, status, created_at, updated_at')
+        .not('item_id', 'in', reservedIds)
+        .eq('status', 'published')
         .order('updated_at', { ascending: false });
 
       if (!error && data && data.length > 0) {

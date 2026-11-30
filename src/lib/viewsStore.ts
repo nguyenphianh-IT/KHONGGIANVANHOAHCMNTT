@@ -205,46 +205,65 @@ export async function recordArticleView(
   return { success: true, newCount };
 }
 
+let inflightViewsPromise: Promise<Record<string, number>> | null = null;
+let lastViewsFetchTs = 0;
+
 /**
  * Tải và hợp nhất số lượt đọc từ Supabase Cloud vào LocalStorage
+ * Có khóa gộp (deduplication) & TTL 60 giây để tránh 3-4 component gọi trùng khi tải trang.
  */
-export async function fetchCloudViewCounts(): Promise<Record<string, number>> {
+export async function fetchCloudViewCounts(forceFresh: boolean = false): Promise<Record<string, number>> {
   const localCounts = getAllViewCounts();
   if (!isSupabaseConfigured) {
     return localCounts;
   }
 
-  try {
-    const { data, error } = await supabase
-      .from('article_views')
-      .select('article_id, view_count');
-
-    if (error) {
-      return localCounts;
-    }
-
-    if (Array.isArray(data) && data.length > 0) {
-      const merged: Record<string, number> = { ...localCounts };
-      data.forEach((row: { article_id: string; view_count: number }) => {
-        if (row && row.article_id) {
-          const cloudVal = typeof row.view_count === 'number' ? row.view_count : 0;
-          const localVal = merged[row.article_id] || 0;
-          merged[row.article_id] = Math.max(localVal, cloudVal);
-        }
-      });
-
-      localStorage.setItem(STORAGE_KEY_VIEWS, JSON.stringify(merged));
-
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent(EVENT_VIEWS_CHANGED, { detail: merged }));
-      }
-      return merged;
-    }
-  } catch (err) {
-    console.warn('[ViewsStore] Không thể tải lượt đọc từ Supabase:', err);
+  if (!forceFresh && Date.now() - lastViewsFetchTs < 60000 && Object.keys(localCounts).length > 0) {
+    return localCounts;
   }
 
-  return localCounts;
+  if (inflightViewsPromise) {
+    return inflightViewsPromise;
+  }
+
+  inflightViewsPromise = (async () => {
+    try {
+      const { data, error } = await supabase
+        .from('article_views')
+        .select('article_id, view_count');
+
+      if (error) {
+        return localCounts;
+      }
+
+      lastViewsFetchTs = Date.now();
+      if (Array.isArray(data) && data.length > 0) {
+        const merged: Record<string, number> = { ...getAllViewCounts() };
+        data.forEach((row: { article_id: string; view_count: number }) => {
+          if (row && row.article_id) {
+            const cloudVal = typeof row.view_count === 'number' ? row.view_count : 0;
+            const localVal = merged[row.article_id] || 0;
+            merged[row.article_id] = Math.max(localVal, cloudVal);
+          }
+        });
+
+        localStorage.setItem(STORAGE_KEY_VIEWS, JSON.stringify(merged));
+
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent(EVENT_VIEWS_CHANGED, { detail: merged }));
+        }
+        return merged;
+      }
+    } catch (err) {
+      console.warn('[ViewsStore] Không thể tải lượt đọc từ Supabase:', err);
+    }
+
+    return localCounts;
+  })().finally(() => {
+    inflightViewsPromise = null;
+  });
+
+  return inflightViewsPromise;
 }
 
 /**

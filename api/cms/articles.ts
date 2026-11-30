@@ -16,7 +16,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   try {
     if (req.method === 'GET') {
-      const result = await handleGetCmsArticles();
+      const publishedOnly = req.query?.published === '1' || req.query?.published === 'true';
+      const isFresh =
+        req.query?.fresh === '1' ||
+        req.query?.scope === 'all' ||
+        Boolean(req.query?._t);
+
+      if (isFresh) {
+        res.setHeader('Cache-Control', 'private, no-store');
+      } else {
+        // Bật Vercel Edge Cache 60s (+300s stale-while-revalidate) cho người đọc công khai để giảm >95% Egress Supabase
+        res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+      }
+
+      const result = await handleGetCmsArticles({ publishedOnly });
       return res.status(result.success ? 200 : 500).json(result);
     }
 
