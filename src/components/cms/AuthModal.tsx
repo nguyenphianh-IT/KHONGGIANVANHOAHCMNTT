@@ -297,22 +297,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onLoginSu
                 </div>
 
                 <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block text-xs font-semibold text-heritage-ink-800">
-                      Mật khẩu
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAuthMode('forgot_password');
-                        setErrorMsg(null);
-                        setSuccessMsg(null);
-                      }}
-                      className="text-[11px] text-heritage-red-700 hover:text-heritage-red-900 font-semibold transition"
-                    >
-                      Quên mật khẩu?
-                    </button>
-                  </div>
+                  <label className="block text-xs font-semibold text-heritage-ink-800 mb-1">
+                    Mật khẩu
+                  </label>
                   <div className="relative">
                     <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-heritage-ink-400">
                       <Lock className="w-4 h-4" />
@@ -350,6 +337,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onLoginSu
                     </>
                   )}
                 </button>
+
+                <div className="text-center pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthMode('forgot_password');
+                      setErrorMsg(null);
+                      setSuccessMsg(null);
+                    }}
+                    className="text-xs text-heritage-red-700 hover:text-heritage-red-900 hover:underline font-semibold transition"
+                  >
+                    Quên mật khẩu?
+                  </button>
+                </div>
               </form>
             </>
           )}
