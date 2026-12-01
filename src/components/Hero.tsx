@@ -137,7 +137,7 @@ export const Hero: React.FC<HeroProps> = ({ onExplore, onViewResources }) => {
           {/* Khối 3 Thẻ giới thiệu tinh giản (Heritage Modern - Minimalist, cân đối hai bên trên mọi màn hình) */}
           <div className="mt-5 sm:mt-8 md:mt-10 max-w-md md:max-w-3xl lg:max-w-[53rem] xl:max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-2.5 sm:gap-4 lg:gap-5 text-left select-none">
             {/* Thẻ 1 – DI SẢN */}
-            <div className="group p-4 sm:p-5 rounded-xl bg-[#52090E]/60 hover:bg-[#630C12]/80 border border-heritage-gold-400/35 hover:border-heritage-gold-400/65 shadow-xl shadow-black/25 backdrop-blur-md transition-all duration-200 ease-out flex flex-col justify-between">
+            <div className="group p-4 sm:p-5 rounded-xl bg-[#8F151D]/75 hover:bg-[#A61B24]/85 border border-heritage-gold-300/50 hover:border-heritage-gold-300/80 shadow-xl shadow-black/25 backdrop-blur-md transition-all duration-200 ease-out flex flex-col justify-between">
               <div>
                 <div className="flex items-center space-x-2 text-heritage-gold-300 mb-2">
                   <Compass className="w-5 h-5 text-heritage-gold-400 flex-shrink-0 group-hover:scale-105 transition-transform duration-200" />
@@ -145,14 +145,14 @@ export const Hero: React.FC<HeroProps> = ({ onExplore, onViewResources }) => {
                     DI SẢN
                   </h2>
                 </div>
-                <p className="text-xs sm:text-sm text-heritage-ivory-100/90 leading-relaxed">
+                <p className="text-xs sm:text-sm text-heritage-ivory-50/95 leading-relaxed">
                   Tư tưởng, đạo đức và phong cách Hồ Chí Minh.
                 </p>
               </div>
             </div>
 
             {/* Thẻ 2 – TRI THỨC */}
-            <div className="group p-4 sm:p-5 rounded-xl bg-[#52090E]/60 hover:bg-[#630C12]/80 border border-heritage-gold-400/35 hover:border-heritage-gold-400/65 shadow-xl shadow-black/25 backdrop-blur-md transition-all duration-200 ease-out flex flex-col justify-between">
+            <div className="group p-4 sm:p-5 rounded-xl bg-[#8F151D]/75 hover:bg-[#A61B24]/85 border border-heritage-gold-300/50 hover:border-heritage-gold-300/80 shadow-xl shadow-black/25 backdrop-blur-md transition-all duration-200 ease-out flex flex-col justify-between">
               <div>
                 <div className="flex items-center space-x-2 text-heritage-gold-300 mb-2">
                   <BookOpen className="w-5 h-5 text-heritage-gold-400 flex-shrink-0 group-hover:scale-105 transition-transform duration-200" />
@@ -160,14 +160,14 @@ export const Hero: React.FC<HeroProps> = ({ onExplore, onViewResources }) => {
                     TRI THỨC
                   </h2>
                 </div>
-                <p className="text-xs sm:text-sm text-heritage-ivory-100/90 leading-relaxed">
+                <p className="text-xs sm:text-sm text-heritage-ivory-50/95 leading-relaxed">
                   Tư liệu, lịch sử và học tập.
                 </p>
               </div>
             </div>
 
             {/* Thẻ 3 – TUỔI TRẺ */}
-            <div className="group p-4 sm:p-5 rounded-xl bg-[#52090E]/60 hover:bg-[#630C12]/80 border border-heritage-gold-400/35 hover:border-heritage-gold-400/65 shadow-xl shadow-black/25 backdrop-blur-md transition-all duration-200 ease-out flex flex-col justify-between">
+            <div className="group p-4 sm:p-5 rounded-xl bg-[#8F151D]/75 hover:bg-[#A61B24]/85 border border-heritage-gold-300/50 hover:border-heritage-gold-300/80 shadow-xl shadow-black/25 backdrop-blur-md transition-all duration-200 ease-out flex flex-col justify-between">
               <div>
                 <div className="flex items-center space-x-2 text-heritage-gold-300 mb-2">
                   <Sparkles className="w-5 h-5 text-heritage-gold-400 flex-shrink-0 group-hover:scale-105 transition-transform duration-200" />
@@ -175,7 +175,7 @@ export const Hero: React.FC<HeroProps> = ({ onExplore, onViewResources }) => {
                     TUỔI TRẺ
                   </h2>
                 </div>
-                <p className="text-xs sm:text-sm text-heritage-ivory-100/90 leading-relaxed">
+                <p className="text-xs sm:text-sm text-heritage-ivory-50/95 leading-relaxed">
                   Học tập và làm theo Bác bằng hành động thiết thực.
                 </p>
               </div>
