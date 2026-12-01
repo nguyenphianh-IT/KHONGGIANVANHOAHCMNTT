@@ -1,10 +1,37 @@
 import React, { useState, useEffect } from 'react';
 import {
   X, Lock, Mail, Shield, User, AlertCircle, CheckCircle2,
-  KeyRound, ArrowLeft, Eye, EyeOff, Send, RefreshCw
+  KeyRound, ArrowLeft, Eye, EyeOff, Send, RefreshCw, Clock
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { supabase, isSupabaseConfigured } from '../../lib/supabase';
+
+const STORAGE_KEY_RECENT_EMAILS = 'hcm_cms_recent_login_emails_v1';
+const MAX_RECENT_EMAILS = 5;
+
+function getRecentLoginEmails(): string[] {
+  if (typeof window === 'undefined' || !window.localStorage) return [];
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_RECENT_EMAILS);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+      .slice(0, MAX_RECENT_EMAILS);
+  } catch {
+    return [];
+  }
+}
+
+function saveRecentLoginEmails(emails: string[]): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    localStorage.setItem(STORAGE_KEY_RECENT_EMAILS, JSON.stringify(emails.slice(0, MAX_RECENT_EMAILS)));
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -26,9 +53,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onLoginSu
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [recentEmails, setRecentEmails] = useState<string[]>(() => getRecentLoginEmails());
 
-  // Tự động nhận diện token khôi phục mật khẩu từ URL khi người dùng bấm link email
+  // Tự động nhận diện token khôi phục mật khẩu từ URL & nạp danh sách email vừa dùng
   useEffect(() => {
+    if (isOpen) {
+      setRecentEmails(getRecentLoginEmails());
+    }
     if (typeof window !== 'undefined') {
       const hash = window.location.hash || '';
       const search = window.location.search || '';
@@ -39,6 +70,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onLoginSu
   }, [isOpen]);
 
   if (!isOpen) return null;
+
+  const rememberLoginEmail = (rawEmail: string) => {
+    const normalized = rawEmail.trim().toLowerCase();
+    if (!normalized) return;
+    const updated = [normalized, ...recentEmails.filter((e) => e.toLowerCase() !== normalized)].slice(0, MAX_RECENT_EMAILS);
+    setRecentEmails(updated);
+    saveRecentLoginEmails(updated);
+  };
+
+  const handleRemoveRecentEmail = (target: string) => {
+    const updated = recentEmails.filter((e) => e !== target);
+    setRecentEmails(updated);
+    saveRecentLoginEmails(updated);
+  };
 
   // Xử lý đăng nhập
   const handleSubmitLogin = async (e: React.FormEvent) => {
@@ -53,6 +98,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onLoginSu
     if (error) {
       setErrorMsg(error.message || 'Đăng nhập không thành công. Vui lòng kiểm tra lại thông tin.');
     } else {
+      rememberLoginEmail(email);
       setSuccessMsg('Đăng nhập thành công!');
       setTimeout(() => {
         onClose();
@@ -197,12 +243,57 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onLoginSu
                     <input
                       type="email"
                       required
+                      autoComplete="username"
+                      list="cms-recent-login-emails"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="nguyenphianh@gmail.com"
+                      placeholder="Nhập email tài khoản..."
                       className="w-full pl-9 pr-3 py-2.5 bg-white border border-heritage-ivory-400 rounded-xl text-xs text-heritage-ink-900 focus:outline-none focus:ring-2 focus:ring-heritage-red-600 focus:border-transparent transition"
                     />
+                    {recentEmails.length > 0 && (
+                      <datalist id="cms-recent-login-emails">
+                        {recentEmails.map((item) => (
+                          <option key={item} value={item} />
+                        ))}
+                      </datalist>
+                    )}
                   </div>
+                  {recentEmails.length > 0 && (
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      <span className="inline-flex items-center space-x-1 text-[11px] text-heritage-ink-500 mr-0.5">
+                        <Clock className="w-3 h-3 text-heritage-gold-600" />
+                        <span>Vừa dùng:</span>
+                      </span>
+                      {recentEmails.map((item) => (
+                        <span
+                          key={item}
+                          className={`inline-flex items-center rounded-full border text-[11px] transition ${
+                            email.trim().toLowerCase() === item.toLowerCase()
+                              ? 'bg-heritage-red-50 border-heritage-red-300 text-heritage-red-900 font-semibold'
+                              : 'bg-white border-heritage-ivory-400 text-heritage-ink-700 hover:border-heritage-gold-400 hover:bg-heritage-ivory-200/60'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setEmail(item)}
+                            className="pl-2.5 pr-1.5 py-0.5 truncate max-w-[200px]"
+                            title={`Chọn ${item}`}
+                          >
+                            {item}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveRecentEmail(item)}
+                            className="pr-2 pl-0.5 py-0.5 text-heritage-ink-400 hover:text-heritage-red-700 transition"
+                            title={`Xóa ${item} khỏi danh sách gợi ý`}
+                            aria-label={`Xóa ${item}`}
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 <div>
@@ -229,6 +320,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onLoginSu
                     <input
                       type={showPassword ? 'text' : 'password'}
                       required
+                      autoComplete="current-password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="••••••••••••"
@@ -281,12 +373,57 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onLoginSu
                     <input
                       type="email"
                       required
+                      autoComplete="username"
+                      list="cms-recent-login-emails"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="nguyenphianh@gmail.com"
+                      placeholder="Nhập email tài khoản..."
                       className="w-full pl-9 pr-3 py-2.5 bg-white border border-heritage-ivory-400 rounded-xl text-xs text-heritage-ink-900 focus:outline-none focus:ring-2 focus:ring-heritage-red-600 focus:border-transparent transition"
                     />
+                    {recentEmails.length > 0 && (
+                      <datalist id="cms-recent-login-emails">
+                        {recentEmails.map((item) => (
+                          <option key={item} value={item} />
+                        ))}
+                      </datalist>
+                    )}
                   </div>
+                  {recentEmails.length > 0 && (
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      <span className="inline-flex items-center space-x-1 text-[11px] text-heritage-ink-500 mr-0.5">
+                        <Clock className="w-3 h-3 text-heritage-gold-600" />
+                        <span>Vừa dùng:</span>
+                      </span>
+                      {recentEmails.map((item) => (
+                        <span
+                          key={item}
+                          className={`inline-flex items-center rounded-full border text-[11px] transition ${
+                            email.trim().toLowerCase() === item.toLowerCase()
+                              ? 'bg-heritage-red-50 border-heritage-red-300 text-heritage-red-900 font-semibold'
+                              : 'bg-white border-heritage-ivory-400 text-heritage-ink-700 hover:border-heritage-gold-400 hover:bg-heritage-ivory-200/60'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setEmail(item)}
+                            className="pl-2.5 pr-1.5 py-0.5 truncate max-w-[200px]"
+                            title={`Chọn ${item}`}
+                          >
+                            {item}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveRecentEmail(item)}
+                            className="pr-2 pl-0.5 py-0.5 text-heritage-ink-400 hover:text-heritage-red-700 transition"
+                            title={`Xóa ${item} khỏi danh sách gợi ý`}
+                            aria-label={`Xóa ${item}`}
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex items-center space-x-3 pt-2">
