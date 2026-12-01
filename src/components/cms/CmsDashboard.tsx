@@ -61,6 +61,7 @@ export const CmsDashboard: React.FC<CmsDashboardProps> = ({ isOpen, onClose }) =
   const [mediaSearchQuery, setMediaSearchQuery] = useState('');
   const [copiedMediaId, setCopiedMediaId] = useState<string | null>(null);
   const [isUploadingMedia, setIsUploadingMedia] = useState(false);
+  const [isRefreshingMedia, setIsRefreshingMedia] = useState(false);
   const [mediaUploadError, setMediaUploadError] = useState<string | null>(null);
   const [mediaUploadSuccess, setMediaUploadSuccess] = useState<string | null>(null);
 
@@ -887,8 +888,6 @@ export const CmsDashboard: React.FC<CmsDashboardProps> = ({ isOpen, onClose }) =
     setCopiedMediaId(asset.id);
     setTimeout(() => setCopiedMediaId(null), 2000);
   };
-
-  const [isRefreshingMedia, setIsRefreshingMedia] = useState(false);
 
   const handleRefreshMediaLibrary = async () => {
     setIsRefreshingMedia(true);
