@@ -20,7 +20,9 @@ export const RagCitationViewer: React.FC<RagCitationViewerProps> = ({ citations 
       </div>
 
       <div className="space-y-2">
-        {citations.map((c) => (
+        {citations.map((c) => {
+          const isCmsArticle = c.documentId.startsWith('CMS-') || c.sourceUrl?.startsWith('/?tu-lieu=');
+          return (
           <div
             key={c.citationId}
             className="p-2.5 rounded-lg bg-heritage-ivory-50 border border-heritage-ivory-300 text-xs hover:border-heritage-gold-400 transition-colors"
@@ -32,10 +34,17 @@ export const RagCitationViewer: React.FC<RagCitationViewerProps> = ({ citations 
                 </span>
                 <span>{c.documentTitle}</span>
               </div>
-              <span className="inline-flex items-center space-x-1 text-[11px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-medium whitespace-nowrap">
-                <ShieldCheck className="w-3 h-3 text-emerald-600" />
-                <span>Đã kiểm định</span>
-              </span>
+              <div className="flex items-center gap-1 flex-shrink-0">
+                {isCmsArticle && (
+                  <span className="inline-flex items-center text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-semibold whitespace-nowrap">
+                    Bài viết web
+                  </span>
+                )}
+                <span className="inline-flex items-center space-x-1 text-[11px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-medium whitespace-nowrap">
+                  <ShieldCheck className="w-3 h-3 text-emerald-600" />
+                  <span>Đã kiểm định</span>
+                </span>
+              </div>
             </div>
 
             {/* Metadata tags */}
@@ -59,7 +68,7 @@ export const RagCitationViewer: React.FC<RagCitationViewerProps> = ({ citations 
               "{c.snippet}"
             </div>
 
-            {/* Optional external link */}
+            {/* Optional external or internal CMS link */}
             {c.sourceUrl && (
               <div className="mt-1 text-right">
                 <a
@@ -68,13 +77,14 @@ export const RagCitationViewer: React.FC<RagCitationViewerProps> = ({ citations 
                   rel="noopener noreferrer"
                   className="inline-flex items-center space-x-1 text-[11px] text-heritage-red-700 hover:text-heritage-red-900 underline font-medium"
                 >
-                  <span>Mở tư liệu nguồn</span>
+                  <span>{isCmsArticle ? 'Mở bài viết trên web' : 'Mở tư liệu nguồn'}</span>
                   <ExternalLink className="w-3 h-3" />
                 </a>
               </div>
             )}
           </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

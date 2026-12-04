@@ -196,6 +196,11 @@ export interface DocumentVersionRecord {
   changeDescription: string;
 }
 
+export interface RagChatTurn {
+  role: 'user' | 'assistant';
+  text: string;
+}
+
 /**
  * Retrieval Query specification
  */
@@ -205,6 +210,8 @@ export interface RetrievalQuery {
   categoryFilter?: DocumentCategory | string;
   topicFilter?: string;
   minScore?: number;
+  history?: RagChatTurn[];
+  userRole?: 'student' | 'teacher' | 'guest';
 }
 
 /**
@@ -271,7 +278,11 @@ export interface IAIProvider {
   isAvailable(): Promise<boolean>;
   generateGroundedAnswer(
     query: string,
-    contextChunks: ScoredChunk[]
+    contextChunks: ScoredChunk[],
+    options?: {
+      history?: RagChatTurn[];
+      userRole?: 'student' | 'teacher' | 'guest';
+    }
   ): Promise<{
     answer: string;
     modelUsed: string;

@@ -66,14 +66,22 @@ export class AnswerEngine {
       };
     }
 
-    // Step 1: Retrieval
+    // Step 1: Retrieval (enrich short follow-up questions using recent conversation topic)
     const retrievalStart = Date.now();
+    let effectiveRetrievalQuery = cleanQuery;
+    if (Array.isArray(options?.history) && options!.history.length > 0 && cleanQuery.split(/\s+/).length <= 12) {
+      const lastUserTurn = [...options!.history].reverse().find((h) => h.role === 'user');
+      if (lastUserTurn?.text) {
+        effectiveRetrievalQuery = `${lastUserTurn.text} ${cleanQuery}`;
+      }
+    }
+
     const retrievedChunks = await this.retrievalEngine.retrieve({
-      query: cleanQuery,
-      topK: options?.topK || 4,
+      query: effectiveRetrievalQuery,
+      topK: options?.topK || 6,
       categoryFilter: options?.categoryFilter,
       topicFilter: options?.topicFilter,
-      minScore: options?.minScore || 0.25
+      minScore: options?.minScore || 0.22
     });
     const retrievalTimeMs = Date.now() - retrievalStart;
 
@@ -119,7 +127,10 @@ export class AnswerEngine {
       try {
         const isAvail = await this.primaryProvider.isAvailable();
         if (isAvail) {
-          const cloudRes = await this.primaryProvider.generateGroundedAnswer(cleanQuery, retrievedChunks);
+          const cloudRes = await this.primaryProvider.generateGroundedAnswer(cleanQuery, retrievedChunks, {
+            history: options?.history,
+            userRole: options?.userRole
+          });
           answerText = cloudRes.answer;
           modelName = cloudRes.modelUsed;
           citations = cloudRes.citations;

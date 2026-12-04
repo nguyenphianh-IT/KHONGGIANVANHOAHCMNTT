@@ -3,7 +3,7 @@
  * Supports Local Grounded Fallback, Google Gemini API, and extensible custom LLM endpoints.
  */
 
-import { IAIProvider, ScoredChunk, RagCitation } from '../types/ragTypes';
+import { IAIProvider, ScoredChunk, RagCitation, RagChatTurn } from '../types/ragTypes';
 import { LocalGroundedEngine } from '../engine/localGroundedEngine';
 import { RAG_SYSTEM_PROMPT, buildUserPrompt } from '../engine/promptTemplates';
 
@@ -39,38 +39,55 @@ export class LocalGroundedProvider implements IAIProvider {
   }
 }
 
+function resolveGeminiApiKey(explicitKey?: string): string {
+  if (explicitKey && explicitKey.trim().length > 10) return explicitKey.trim();
+  try {
+    const procEnv = (globalThis as any).process?.env;
+    if (procEnv?.GEMINI_API_KEY) return String(procEnv.GEMINI_API_KEY).trim();
+    if (procEnv?.GOOGLE_AI_API_KEY) return String(procEnv.GOOGLE_AI_API_KEY).trim();
+    if (procEnv?.VITE_GEMINI_API_KEY) return String(procEnv.VITE_GEMINI_API_KEY).trim();
+  } catch {}
+  try {
+    if (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_GEMINI_API_KEY) {
+      return String((import.meta as any).env.VITE_GEMINI_API_KEY).trim();
+    }
+  } catch {}
+  return '';
+}
+
 /**
- * Google Gemini Provider Adapter (Optional Cloud LLM Integration)
+ * Google Gemini Provider Adapter (Gemini 2.5 Flash with automatic fallback to 2.0 Flash)
  */
 export class GeminiProvider implements IAIProvider {
-  public providerName = 'Google Gemini (Gemini 1.5 Flash)';
-  private apiKey: string;
+  public providerName = 'Google Gemini 2.5 Flash';
+  private explicitApiKey?: string;
   private model: string;
 
-  constructor(apiKey?: string, model: string = 'gemini-1.5-flash') {
-    let envKey = '';
-    if (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_GEMINI_API_KEY) {
-      envKey = (import.meta as any).env.VITE_GEMINI_API_KEY;
-    } else if (typeof globalThis !== 'undefined' && (globalThis as any).process?.env?.GEMINI_API_KEY) {
-      envKey = (globalThis as any).process.env.GEMINI_API_KEY;
-    }
-    this.apiKey = apiKey || envKey;
-    this.model = model;
+  constructor(apiKey?: string, model?: string) {
+    this.explicitApiKey = apiKey;
+    const envModel = (globalThis as any).process?.env?.GEMINI_MODEL;
+    this.model = model || envModel || 'gemini-2.5-flash';
   }
 
   public async isAvailable(): Promise<boolean> {
-    return Boolean(this.apiKey && this.apiKey.trim().length > 10);
+    const key = resolveGeminiApiKey(this.explicitApiKey);
+    return Boolean(key && key.length > 10);
   }
 
   public async generateGroundedAnswer(
     query: string,
-    contextChunks: ScoredChunk[]
+    contextChunks: ScoredChunk[],
+    options?: {
+      history?: RagChatTurn[];
+      userRole?: 'student' | 'teacher' | 'guest';
+    }
   ): Promise<{
     answer: string;
     modelUsed: string;
     citations: RagCitation[];
   }> {
-    if (!this.apiKey) {
+    const apiKey = resolveGeminiApiKey(this.explicitApiKey);
+    if (!apiKey) {
       throw new Error('GEMINI_API_KEY is not configured');
     }
 
@@ -79,29 +96,59 @@ export class GeminiProvider implements IAIProvider {
       .map((sc, idx) => `[${idx + 1}] Nguồn: ${sc.chunk.documentTitle} (${sc.chunk.sectionOrPage})\nNội dung: ${sc.chunk.content}`)
       .join('\n\n');
 
-    const promptText = buildUserPrompt(query, contextSnippet);
+    const historyText =
+      Array.isArray(options?.history) && options!.history.length > 0
+        ? options!.history
+            .slice(-6)
+            .map((h) => `${h.role === 'user' ? 'Người hỏi' : 'Trợ lý'}: ${h.text.slice(0, 350)}`)
+            .join('\n')
+        : undefined;
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent?key=${this.apiKey}`;
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [
-          { role: 'user', parts: [{ text: `${RAG_SYSTEM_PROMPT}\n\n${promptText}` }] }
-        ],
-        generationConfig: {
-          temperature: 0.2, // Low temperature for high factual precision
-          maxOutputTokens: 1000
-        }
-      })
+    const promptText = buildUserPrompt(query, contextSnippet, {
+      historyText,
+      userRole: options?.userRole
     });
 
-    if (!response.ok) {
-      throw new Error(`Gemini API error: ${response.status} ${response.statusText}`);
+    const candidateModels = Array.from(new Set([this.model, 'gemini-2.5-flash', 'gemini-2.0-flash']));
+    let candidateText = '';
+    let usedModel = this.model;
+    let lastErr = '';
+
+    for (const modelName of candidateModels) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{ text: RAG_SYSTEM_PROMPT }]
+          },
+          contents: [
+            { role: 'user', parts: [{ text: promptText }] }
+          ],
+          generationConfig: {
+            temperature: 0.25,
+            maxOutputTokens: 1400
+          }
+        })
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        candidateText = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        usedModel = modelName;
+        if (candidateText.trim()) break;
+      } else {
+        lastErr = `${modelName}: HTTP ${response.status} ${response.statusText}`;
+        if (response.status === 401 || response.status === 403) {
+          break; // Invalid API key, don't retry other models
+        }
+      }
     }
 
-    const data = await response.json();
-    const candidateText = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    if (!candidateText.trim()) {
+      throw new Error(`Gemini API error: ${lastErr || 'Empty response'}`);
+    }
 
     // Generate citations matching context chunks
     const citations: RagCitation[] = contextChunks.map((sc, idx) => ({
@@ -109,8 +156,8 @@ export class GeminiProvider implements IAIProvider {
       chunkId: sc.chunk.id,
       documentId: sc.chunk.documentId,
       documentTitle: sc.chunk.documentTitle,
-      authorOrSource: (sc.chunk.metadata?.authorOrSource as string) || 'Tư liệu lịch sử',
-      dateOrEra: (sc.chunk.metadata?.dateOrEra as string) || 'Tư liệu lịch sử',
+      authorOrSource: (sc.chunk.metadata?.authorOrSource as string) || 'Tư liệu Không gian Văn hóa HCM',
+      dateOrEra: (sc.chunk.metadata?.dateOrEra as string) || 'Tư liệu chính thống',
       sectionOrPage: sc.chunk.sectionOrPage,
       snippet: sc.chunk.content.substring(0, 180) + '...',
       confidenceScore: sc.score,
@@ -119,8 +166,8 @@ export class GeminiProvider implements IAIProvider {
     }));
 
     return {
-      answer: candidateText,
-      modelUsed: `Google Gemini (${this.model})`,
+      answer: candidateText.trim(),
+      modelUsed: `Google Gemini (${usedModel})`,
       citations
     };
   }

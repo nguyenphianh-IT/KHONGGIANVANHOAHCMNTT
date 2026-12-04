@@ -5,6 +5,7 @@
 
 import { HybridRetriever } from './retrieval/hybridRetriever';
 import { AnswerEngine } from './engine/answerEngine';
+import { GeminiProvider } from './providers/aiProvider';
 import { SAMPLE_HCM_DOCUMENTS } from './knowledge/sampleCorpus';
 import {
   KnowledgeDocument,
@@ -38,9 +39,10 @@ class RagRuntimeManager {
 
   constructor() {
     this.retriever = new HybridRetriever();
+    // Always register GeminiProvider so Vercel server-side GEMINI_API_KEY is detected dynamically at runtime
     this.answerEngine = new AnswerEngine({
       retrievalEngine: this.retriever,
-      geminiApiKey: typeof import.meta !== 'undefined' ? (import.meta as any).env?.VITE_GEMINI_API_KEY : undefined
+      primaryProvider: new GeminiProvider()
     });
   }
 

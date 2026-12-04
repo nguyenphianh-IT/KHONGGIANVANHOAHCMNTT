@@ -5,6 +5,7 @@
 
 import { supabase, isSupabaseConfigured } from '../../lib/supabase';
 import { getSupabaseAdmin } from '../../lib/supabaseBackend';
+import { handleGetCmsArticles } from '../../lib/cmsBackend';
 import {
   RealKnowledgeDocument,
   DocumentChunk,
@@ -542,21 +543,107 @@ export class PersistentRagStore {
   }
 
   /**
-   * Get all approved chunks for retrieval indexing (hydrates directly from Supabase + seed corpus
-   * so every serverless container indexes newly approved custom documents!)
+   * Strip markdown images/video tags/alignment wrappers from CMS articles for clean RAG indexing
+   */
+  private stripCmsMarkup(raw: string): string {
+    return (raw || '')
+      .replace(/!\[[^\]]*\]\([^)]+\)/g, ' ')
+      .replace(/\[VIDEO:[^\]]+\]/gi, ' ')
+      .replace(/\[\/?(left|center|right|justify)\]/gi, '\n')
+      .replace(/data:image\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=\s]+/g, ' ')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  }
+
+  /**
+   * Get all approved chunks for retrieval indexing:
+   * Automatically merges:
+   *   1) Approved RAG documents (45 built-in corpus + custom uploaded rag_documents)
+   *   2) ALL published CMS articles from the website (Auto-Sync CMS -> Chatbot, zero double-entry!)
    */
   public async getAllApprovedChunks(): Promise<DocumentChunk[]> {
     const approvedDocs = await this.getDocuments('APPROVED', true);
     const result: DocumentChunk[] = [];
+    const seenTitles = new Set<string>();
 
     for (const doc of approvedDocs) {
       documentRegistry.hydrateDocument(doc);
+      seenTitles.add((doc.title || '').trim().toLowerCase());
       let chunks = this.localChunks.get(doc.documentId);
       if (!chunks || chunks.length === 0) {
         chunks = documentIngestion.reprocessDocument(doc);
         this.localChunks.set(doc.documentId, chunks);
       }
       result.push(...chunks);
+    }
+
+    // Auto-Sync published CMS articles directly into Chatbot knowledge base
+    if (this.isSupabaseLive) {
+      try {
+        const cmsRes = await handleGetCmsArticles({ publishedOnly: true });
+        if (cmsRes.success && Array.isArray(cmsRes.articles)) {
+          for (const art of cmsRes.articles) {
+            if (!art || art.status !== 'published') continue;
+            const cleanBody = this.stripCmsMarkup(art.content || '');
+            const combinedText = [art.title, art.summary, cleanBody, art.references ? `Nguồn tham khảo: ${art.references}` : '']
+              .filter(Boolean)
+              .join('\n\n')
+              .trim();
+            if (combinedText.length < 40) continue;
+
+            const cmsDocId = `CMS-${art.id || art.slug}`;
+            const dateStr = (art.updated_at || art.created_at || '2026-11-30').slice(0, 10);
+            const deepLink = `/?tu-lieu=${encodeURIComponent(art.id || art.slug)}#resources`;
+
+            const cmsDoc: RealKnowledgeDocument = {
+              documentId: cmsDocId,
+              title: art.title,
+              description: art.summary || '',
+              documentType: art.category === 'book' ? 'book' : 'article',
+              category: art.topic || 'Không gian văn hóa Hồ Chí Minh',
+              author: art.author_name || 'Ban Biên Tập THCS Nguyễn Trung Trực',
+              publisher: 'Bài viết đã duyệt 4 mắt trên Website Trường THCS Nguyễn Trung Trực',
+              sourceUrl: deepLink,
+              originalFileName: `${art.slug || cmsDocId}.md`,
+              mimeType: 'text/markdown',
+              checksum: `cms-${cmsDocId}-${dateStr}`,
+              fileSize: combinedText.length,
+              createdAt: art.created_at || dateStr,
+              updatedAt: art.updated_at || dateStr,
+              approvalStatus: 'APPROVED',
+              isAllowedForRag: true,
+              version: 1,
+              topics: [art.topic || 'Không gian văn hóa Hồ Chí Minh', art.category || 'article'].filter(Boolean),
+              content: combinedText,
+              chunksCount: 0,
+              metadata: {
+                dateOrEra: dateStr,
+                sourceType: 'cms_article',
+                articleId: art.id || art.slug
+              }
+            };
+
+            const cached = this.localChunks.get(cmsDocId);
+            const cachedUpdatedAt = cached?.[0]?.metadata?.updatedAt;
+            let cmsChunks = cached;
+            if (!cmsChunks || cmsChunks.length === 0 || cachedUpdatedAt !== cmsDoc.updatedAt) {
+              cmsChunks = documentIngestion.reprocessDocument(cmsDoc).map((c) => ({
+                ...c,
+                metadata: {
+                  ...(c.metadata || {}),
+                  sourceUrl: deepLink,
+                  sourceType: 'cms_article',
+                  updatedAt: cmsDoc.updatedAt
+                }
+              }));
+              this.localChunks.set(cmsDocId, cmsChunks);
+            }
+            result.push(...cmsChunks);
+          }
+        }
+      } catch (cmsSyncErr) {
+        console.warn('[PersistentRagStore] CMS auto-sync warning:', cmsSyncErr);
+      }
     }
 
     return result;

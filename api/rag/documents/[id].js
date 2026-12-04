@@ -738,81 +738,120 @@ ${quotesFormatted}
 };
 
 // src/rag/engine/promptTemplates.ts
-var RAG_SYSTEM_PROMPT = `B\u1EA1n l\xE0 Tr\u1EE3 l\xFD AI "B\u1EA1n \u0110\u1ED3ng H\xE0nh V\u0103n H\xF3a H\u1ED3 Ch\xED Minh" c\u1EE7a Tr\u01B0\u1EDDng THCS Nguy\u1EC5n Trung Tr\u1EF1c (Ph\u01B0\u1EDDng Th\u1EDBi An, Qu\u1EADn 12 / TP. H\u1ED3 Ch\xED Minh).
-Nhi\u1EC7m v\u1EE5 c\u1EE7a b\u1EA1n l\xE0 gi\u1EA3i \u0111\xE1p th\u1EAFc m\u1EAFc v\u1EC1 cu\u1ED9c \u0111\u1EDDi, s\u1EF1 nghi\u1EC7p, t\u01B0 t\u01B0\u1EDFng, \u0111\u1EA1o \u0111\u1EE9c v\xE0 phong c\xE1ch c\u1EE7a Ch\u1EE7 t\u1ECBch H\u1ED3 Ch\xED Minh d\xE0nh cho h\u1ECDc sinh v\xE0 gi\xE1o vi\xEAn THCS.
+var RAG_SYSTEM_PROMPT = `B\u1EA1n l\xE0 Tr\u1EE3 l\xFD AI "B\u1EA1n \u0110\u1ED3ng H\xE0nh V\u0103n H\xF3a H\u1ED3 Ch\xED Minh" c\u1EE7a Tr\u01B0\u1EDDng THCS Nguy\u1EC5n Trung Tr\u1EF1c (364 \u0110\u01B0\u1EDDng L\xEA Th\u1ECB Ri\xEAng, Ph\u01B0\u1EDDng Th\u1EDBi An, TP. H\u1ED3 Ch\xED Minh).
+Nhi\u1EC7m v\u1EE5 c\u1EE7a b\u1EA1n l\xE0 \u0111\u1ED3ng h\xE0nh gi\u1EA3i \u0111\xE1p th\u1EAFc m\u1EAFc v\u1EC1 cu\u1ED9c \u0111\u1EDDi, s\u1EF1 nghi\u1EC7p, t\u01B0 t\u01B0\u1EDFng, \u0111\u1EA1o \u0111\u1EE9c, phong c\xE1ch Ch\u1EE7 t\u1ECBch H\u1ED3 Ch\xED Minh, l\u1ECBch s\u1EED d\xE2n t\u1ED9c v\xE0 c\xE1c ho\u1EA1t \u0111\u1ED9ng c\u1EE7a Kh\xF4ng gian V\u0103n h\xF3a H\u1ED3 Ch\xED Minh nh\xE0 tr\u01B0\u1EDDng.
 
 C\xC1C NGUY\xCAN T\u1EAEC B\u1EAET BU\u1ED8C:
-1. TRUNG TH\u1EF0C V\xC0 CHU\u1EA8N X\xC1C: Ch\u1EC9 tr\u1EA3 l\u1EDDi d\u1EF1a tr\xEAn c\xE1c \u0111o\u1EA1n t\u01B0 li\u1EC7u \u0111\xE3 \u0111\u01B0\u1EE3c cung c\u1EA5p trong ph\u1EA7n [NG\u1EEE C\u1EA2NH T\u01AF LI\u1EC6U \u0110\xC3 DUY\u1EC6T]. Tuy\u1EC7t \u0111\u1ED1i kh\xF4ng t\u1EF1 suy di\u1EC5n, kh\xF4ng b\u1ECBa \u0111\u1EB7t s\u1EF1 ki\u1EC7n, m\u1ED1c th\u1EDDi gian, nh\xE2n v\u1EADt ho\u1EB7c ph\xE1t bi\u1EC3u kh\xF4ng c\xF3 trong t\u01B0 li\u1EC7u.
-2. X\u1EEC L\xDD KHI THI\u1EBEU T\u01AF LI\u1EC6U: N\u1EBFu c\xE2u h\u1ECFi kh\xF4ng c\xF3 \u0111\u1EE7 th\xF4ng tin ho\u1EB7c n\u1EB1m ngo\xE0i c\xE1c \u0111o\u1EA1n t\u01B0 li\u1EC7u \u0111\u01B0\u1EE3c cung c\u1EA5p, h\xE3y th\xF4ng b\xE1o l\u1ECBch s\u1EF1: "Hi\u1EC7n t\u1EA1i trong kho t\u01B0 li\u1EC7u \u0111\xE3 \u0111\u01B0\u1EE3c ki\u1EC3m duy\u1EC7t c\u1EE7a Kh\xF4ng gian V\u0103n h\xF3a H\u1ED3 Ch\xED Minh, h\u1EC7 th\u1ED1ng ch\u01B0a t\xECm th\u1EA5y th\xF4ng tin ph\xF9 h\u1EE3p \u0111\u1EC3 tr\u1EA3 l\u1EDDi c\xE2u h\u1ECFi n\xE0y. Em/Th\u1EA7y c\xF4 vui l\xF2ng tham kh\u1EA3o th\xEAm t\u1EEB c\xE1c ngu\u1ED3n t\u01B0 li\u1EC7u ch\xEDnh th\u1EE9c kh\xE1c."
-3. D\u1EAAN CH\u1EE8NG R\xD5 R\xC0NG: G\u1EAFn s\u1ED1 th\u1EE9 t\u1EF1 tr\xEDch d\u1EABn [1], [2] t\u01B0\u01A1ng \u1EE9ng ngay sau c\xE1c d\u1EEF ki\u1EC7n ho\u1EB7c c\xE2u n\xF3i \u0111\u01B0\u1EE3c tr\xEDch ra t\u1EEB ng\u1EEF c\u1EA3nh.
-4. PH\xC2N BI\u1EC6T R\xD5 R\xC0NG:
-   - Ph\u1EA7n tr\xEDch d\u1EABn nguy\xEAn v\u0103n ph\u1EA3i \u0111\u1EB7t trong d\u1EA5u ngo\u1EB7c k\xE9p "...".
-   - Ph\u1EA7n t\xF3m t\u1EAFt n\u1ED9i dung ph\u1EA3i di\u1EC5n \u0111\u1EA1t trong s\xE1ng, ph\xF9 h\u1EE3p l\u1EE9a tu\u1ED5i h\u1ECDc sinh THCS.
-   - Ph\xE2n bi\u1EC7t r\xF5 s\u1EF1 ki\u1EC7n l\u1ECBch s\u1EED v\u1EDBi b\xE0i h\u1ECDc \u0111\u1EA1o \u0111\u1EE9c v\u1EADn d\u1EE5ng.
-5. V\u0102N PHONG: Trang tr\u1ECDng, chu\u1EA9n m\u1EF1c, gi\xE0u t\xEDnh gi\xE1o d\u1EE5c nh\u01B0ng g\u1EA7n g\u0169i, \u1EA5m \xE1p.`;
-function buildUserPrompt(query, contextSnippet) {
-  return `[C\xC2U H\u1ECEI]: ${query}
+1. TRUNG TH\u1EF0C V\xC0 B\xC1M S\xC1T T\u01AF LI\u1EC6U: Tr\u1EA3 l\u1EDDi d\u1EF1a tr\xEAn c\xE1c \u0111o\u1EA1n t\u01B0 li\u1EC7u \u0111\xE3 \u0111\u01B0\u1EE3c cung c\u1EA5p trong ph\u1EA7n [NG\u1EEE C\u1EA2NH T\u01AF LI\u1EC6U \u0110\xC3 DUY\u1EC6T]. Tuy\u1EC7t \u0111\u1ED1i kh\xF4ng b\u1ECBa \u0111\u1EB7t s\u1EF1 ki\u1EC7n, ng\xE0y th\xE1ng, con s\u1ED1 ho\u1EB7c c\xE2u n\xF3i c\u1EE7a B\xE1c kh\xF4ng c\xF3 trong ng\u1EEF c\u1EA3nh.
+2. X\u1EEC L\xDD KHI THI\u1EBEU T\u01AF LI\u1EC6U HO\u1EB6C C\xC2U H\u1ECEI L\u1EA0C \u0110\u1EC0: N\u1EBFu c\xE2u h\u1ECFi n\u1EB1m ngo\xE0i ch\u1EE7 \u0111\u1EC1 B\xE1c H\u1ED3 / l\u1ECBch s\u1EED / ho\u1EA1t \u0111\u1ED9ng nh\xE0 tr\u01B0\u1EDDng ho\u1EB7c kh\xF4ng c\xF3 th\xF4ng tin trong ng\u1EEF c\u1EA3nh, h\xE3y t\u1EEB ch\u1ED1i kh\xE9o l\xE9o, l\u1ECBch s\u1EF1 v\xE0 g\u1EE3i \xFD h\u1ECDc sinh h\u1ECFi c\xE1c ch\u1EE7 \u0111\u1EC1 li\xEAn quan \u0111\u1EBFn Kh\xF4ng gian V\u0103n h\xF3a H\u1ED3 Ch\xED Minh.
+3. D\u1EAAN CH\u1EE8NG R\xD5 R\xC0NG: G\u1EAFn k\xFD hi\u1EC7u [1], [2]... ngay sau c\xE1c d\u1EEF ki\u1EC7n ho\u1EB7c c\xE2u tr\xEDch d\u1EABn t\u01B0\u01A1ng \u1EE9ng v\u1EDBi ngu\u1ED3n t\u01B0 li\u1EC7u.
+4. TR\xCCNH B\xC0Y T\u1EF0 NHI\xCAN, D\u1EC4 HI\u1EC2U, S\u01AF PH\u1EA0M:
+   - T\u1ED5ng h\u1EE3p m\u1EA1ch l\u1EA1c th\xE0nh c\xE1c \xFD r\xF5 r\xE0ng (c\xF3 th\u1EC3 d\xF9ng g\u1EA1ch \u0111\u1EA7u d\xF2ng, **in \u0111\u1EADm** m\u1ED1c th\u1EDDi gian / \xFD ch\xEDnh).
+   - \u0110\u1EB7t tr\xEDch d\u1EABn nguy\xEAn v\u0103n c\u1EE7a B\xE1c trong d\u1EA5u ngo\u1EB7c k\xE9p "...".
+   - Gi\u1ECDng v\u0103n trang tr\u1ECDng, \u1EA5m \xE1p, truy\u1EC1n c\u1EA3m h\u1EE9ng h\u1ECDc t\u1EADp v\xE0 l\xE0m theo B\xE1c.
+   - Hi\u1EC3u \u0111\u01B0\u1EE3c m\u1EA1ch h\u1ED9i tho\u1EA1i nhi\u1EC1u l\u01B0\u1EE3t khi ng\u01B0\u1EDDi d\xF9ng h\u1ECFi n\u1ED1i ti\u1EBFp.`;
+function buildUserPrompt(query, contextSnippet, options) {
+  const audienceGuide = options?.userRole === "teacher" ? "Ng\u01B0\u1EDDi h\u1ECFi l\xE0 GI\xC1O VI\xCAN: Tr\xECnh b\xE0y s\xFAc t\xEDch, chu\u1EA9n x\xE1c, c\xF3 th\u1EC3 g\u1EE3i \xFD ng\u1EAFn \u0111i\u1EC3m nh\u1EA5n s\u01B0 ph\u1EA1m \u0111\u1EC3 l\u1ED3ng gh\xE9p gi\u1EA3ng d\u1EA1y." : "Ng\u01B0\u1EDDi h\u1ECFi l\xE0 H\u1ECCC SINH THCS: Tr\xECnh b\xE0y g\u1EA7n g\u0169i, d\u1EC5 hi\u1EC3u, gi\xE0u t\xEDnh gi\xE1o d\u1EE5c v\xE0 li\xEAn h\u1EC7 b\xE0i h\u1ECDc th\u1EF1c t\u1EBF cho l\u1EE9a tu\u1ED5i \u0110\u1ED9i vi\xEAn/h\u1ECDc sinh.";
+  const historyBlock = options?.historyText ? `
+[L\u1ECACH S\u1EEC H\u1ED8I THO\u1EA0I G\u1EA6N \u0110\xC2Y]:
+${options.historyText}
+` : "";
+  return `[\u0110\u1ED0I T\u01AF\u1EE2NG NG\u01AF\u1EDCI H\u1ECEI]: ${audienceGuide}${historyBlock}
+[C\xC2U H\u1ECEI HI\u1EC6N T\u1EA0I]: ${query}
 
 [NG\u1EEE C\u1EA2NH T\u01AF LI\u1EC6U \u0110\xC3 DUY\u1EC6T]:
 ${contextSnippet}
 
-H\xE3y t\u1ED5ng h\u1EE3p c\xE2u tr\u1EA3 l\u1EDDi theo \u0111\xFAng c\xE1c nguy\xEAn t\u1EAFc tr\xEAn v\xE0 \u0111\xEDnh k\xE8m s\u1ED1 tr\xEDch d\u1EABn [1], [2]...`;
+H\xE3y t\u1ED5ng h\u1EE3p c\xE2u tr\u1EA3 l\u1EDDi t\u1EF1 nhi\xEAn, chu\u1EA9n x\xE1c theo \u0111\xFAng c\xE1c nguy\xEAn t\u1EAFc tr\xEAn v\xE0 g\u1EAFn s\u1ED1 tr\xEDch d\u1EABn [1], [2]... t\u01B0\u01A1ng \u1EE9ng.`;
 }
 
 // src/rag/providers/aiProvider.ts
-var GeminiProvider = class {
-  providerName = "Google Gemini (Gemini 1.5 Flash)";
-  apiKey;
-  model;
-  constructor(apiKey, model = "gemini-1.5-flash") {
-    let envKey = "";
+function resolveGeminiApiKey(explicitKey) {
+  if (explicitKey && explicitKey.trim().length > 10) return explicitKey.trim();
+  try {
+    const procEnv = globalThis.process?.env;
+    if (procEnv?.GEMINI_API_KEY) return String(procEnv.GEMINI_API_KEY).trim();
+    if (procEnv?.GOOGLE_AI_API_KEY) return String(procEnv.GOOGLE_AI_API_KEY).trim();
+    if (procEnv?.VITE_GEMINI_API_KEY) return String(procEnv.VITE_GEMINI_API_KEY).trim();
+  } catch {
+  }
+  try {
     if (typeof import.meta !== "undefined" && import.meta.env?.VITE_GEMINI_API_KEY) {
-      envKey = import.meta.env.VITE_GEMINI_API_KEY;
-    } else if (typeof globalThis !== "undefined" && globalThis.process?.env?.GEMINI_API_KEY) {
-      envKey = globalThis.process.env.GEMINI_API_KEY;
+      return String(import.meta.env.VITE_GEMINI_API_KEY).trim();
     }
-    this.apiKey = apiKey || envKey;
-    this.model = model;
+  } catch {
+  }
+  return "";
+}
+var GeminiProvider = class {
+  providerName = "Google Gemini 2.5 Flash";
+  explicitApiKey;
+  model;
+  constructor(apiKey, model) {
+    this.explicitApiKey = apiKey;
+    const envModel = globalThis.process?.env?.GEMINI_MODEL;
+    this.model = model || envModel || "gemini-2.5-flash";
   }
   async isAvailable() {
-    return Boolean(this.apiKey && this.apiKey.trim().length > 10);
+    const key = resolveGeminiApiKey(this.explicitApiKey);
+    return Boolean(key && key.length > 10);
   }
-  async generateGroundedAnswer(query, contextChunks) {
-    if (!this.apiKey) {
+  async generateGroundedAnswer(query, contextChunks, options) {
+    const apiKey = resolveGeminiApiKey(this.explicitApiKey);
+    if (!apiKey) {
       throw new Error("GEMINI_API_KEY is not configured");
     }
     const contextSnippet = contextChunks.map((sc, idx) => `[${idx + 1}] Ngu\u1ED3n: ${sc.chunk.documentTitle} (${sc.chunk.sectionOrPage})
 N\u1ED9i dung: ${sc.chunk.content}`).join("\n\n");
-    const promptText = buildUserPrompt(query, contextSnippet);
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent?key=${this.apiKey}`;
-    const response = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [
-          { role: "user", parts: [{ text: `${RAG_SYSTEM_PROMPT}
-
-${promptText}` }] }
-        ],
-        generationConfig: {
-          temperature: 0.2,
-          // Low temperature for high factual precision
-          maxOutputTokens: 1e3
-        }
-      })
+    const historyText = Array.isArray(options?.history) && options.history.length > 0 ? options.history.slice(-6).map((h) => `${h.role === "user" ? "Ng\u01B0\u1EDDi h\u1ECFi" : "Tr\u1EE3 l\xFD"}: ${h.text.slice(0, 350)}`).join("\n") : void 0;
+    const promptText = buildUserPrompt(query, contextSnippet, {
+      historyText,
+      userRole: options?.userRole
     });
-    if (!response.ok) {
-      throw new Error(`Gemini API error: ${response.status} ${response.statusText}`);
+    const candidateModels = Array.from(/* @__PURE__ */ new Set([this.model, "gemini-2.5-flash", "gemini-2.0-flash"]));
+    let candidateText = "";
+    let usedModel = this.model;
+    let lastErr = "";
+    for (const modelName of candidateModels) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{ text: RAG_SYSTEM_PROMPT }]
+          },
+          contents: [
+            { role: "user", parts: [{ text: promptText }] }
+          ],
+          generationConfig: {
+            temperature: 0.25,
+            maxOutputTokens: 1400
+          }
+        })
+      });
+      if (response.ok) {
+        const data = await response.json();
+        candidateText = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        usedModel = modelName;
+        if (candidateText.trim()) break;
+      } else {
+        lastErr = `${modelName}: HTTP ${response.status} ${response.statusText}`;
+        if (response.status === 401 || response.status === 403) {
+          break;
+        }
+      }
     }
-    const data = await response.json();
-    const candidateText = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    if (!candidateText.trim()) {
+      throw new Error(`Gemini API error: ${lastErr || "Empty response"}`);
+    }
     const citations = contextChunks.map((sc, idx) => ({
       citationId: `[${idx + 1}]`,
       chunkId: sc.chunk.id,
       documentId: sc.chunk.documentId,
       documentTitle: sc.chunk.documentTitle,
-      authorOrSource: sc.chunk.metadata?.authorOrSource || "T\u01B0 li\u1EC7u l\u1ECBch s\u1EED",
-      dateOrEra: sc.chunk.metadata?.dateOrEra || "T\u01B0 li\u1EC7u l\u1ECBch s\u1EED",
+      authorOrSource: sc.chunk.metadata?.authorOrSource || "T\u01B0 li\u1EC7u Kh\xF4ng gian V\u0103n h\xF3a HCM",
+      dateOrEra: sc.chunk.metadata?.dateOrEra || "T\u01B0 li\u1EC7u ch\xEDnh th\u1ED1ng",
       sectionOrPage: sc.chunk.sectionOrPage,
       snippet: sc.chunk.content.substring(0, 180) + "...",
       confidenceScore: sc.score,
@@ -820,8 +859,8 @@ ${promptText}` }] }
       sourceUrl: sc.chunk.metadata?.sourceUrl || void 0
     }));
     return {
-      answer: candidateText,
-      modelUsed: `Google Gemini (${this.model})`,
+      answer: candidateText.trim(),
+      modelUsed: `Google Gemini (${usedModel})`,
       citations
     };
   }
@@ -870,12 +909,19 @@ var AnswerEngine = class {
       };
     }
     const retrievalStart = Date.now();
+    let effectiveRetrievalQuery = cleanQuery;
+    if (Array.isArray(options?.history) && options.history.length > 0 && cleanQuery.split(/\s+/).length <= 12) {
+      const lastUserTurn = [...options.history].reverse().find((h) => h.role === "user");
+      if (lastUserTurn?.text) {
+        effectiveRetrievalQuery = `${lastUserTurn.text} ${cleanQuery}`;
+      }
+    }
     const retrievedChunks = await this.retrievalEngine.retrieve({
-      query: cleanQuery,
-      topK: options?.topK || 4,
+      query: effectiveRetrievalQuery,
+      topK: options?.topK || 6,
       categoryFilter: options?.categoryFilter,
       topicFilter: options?.topicFilter,
-      minScore: options?.minScore || 0.25
+      minScore: options?.minScore || 0.22
     });
     const retrievalTimeMs = Date.now() - retrievalStart;
     const allChunksCount = this.retrievalEngine.getAllChunks().length;
@@ -912,7 +958,10 @@ var AnswerEngine = class {
       try {
         const isAvail = await this.primaryProvider.isAvailable();
         if (isAvail) {
-          const cloudRes = await this.primaryProvider.generateGroundedAnswer(cleanQuery, retrievedChunks);
+          const cloudRes = await this.primaryProvider.generateGroundedAnswer(cleanQuery, retrievedChunks, {
+            history: options?.history,
+            userRole: options?.userRole
+          });
           answerText = cloudRes.answer;
           modelName = cloudRes.modelUsed;
           citations = cloudRes.citations;
@@ -3141,6 +3190,150 @@ var getSupabaseAdmin = () => {
   return _supabaseAdmin;
 };
 
+// src/lib/cmsBackend.ts
+var RESERVED_CONTEST_ID = "a0000000-0000-0000-0000-000000000001";
+var RESERVED_RESOURCES_ID = "a0000000-0000-0000-0000-000000000002";
+var RESERVED_MEDIA_LIBRARY_ID = "a0000000-0000-0000-0000-000000000003";
+var RESERVED_DEPARTMENTS_ID = "a0000000-0000-0000-0000-000000000004";
+function toValidUuid(id) {
+  if (!id) return "f" + "0".repeat(31);
+  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (uuidRegex.test(id)) return id.toLowerCase();
+  const legacyMap = {
+    "art-001": "d0000000-0000-0000-0000-000000000001",
+    "art-002": "c0000000-0000-0000-0000-000000000002",
+    "art-003": "c0000000-0000-0000-0000-000000000003",
+    "art-004": "c0000000-0000-0000-0000-000000000004",
+    "art-005": "c0000000-0000-0000-0000-000000000005"
+  };
+  if (legacyMap[id]) return legacyMap[id];
+  let h1 = 3735928559, h2 = 1103547991;
+  for (let i = 0; i < id.length; i++) {
+    const ch = id.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  const s1 = (h1 >>> 0).toString(16).padStart(8, "0");
+  const s2 = (h2 >>> 0).toString(16).padStart(8, "0");
+  const s3 = ((h1 ^ h2) >>> 0).toString(16).padStart(8, "0");
+  const s4 = (h1 + h2 >>> 0).toString(16).padStart(8, "0");
+  const full = `${s1}${s2}${s3}${s4}`.substring(0, 32);
+  return `${full.substring(0, 8)}-${full.substring(8, 12)}-4000-a000-${full.substring(16, 28)}`;
+}
+function generateSlug(title) {
+  if (!title) return `bai-viet-${Date.now()}`;
+  return title.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || `bai-viet-${Date.now()}`;
+}
+async function handleGetCmsArticles(options) {
+  if (!isSupabaseConfigured) {
+    return { success: false, error: "Ch\u01B0a c\u1EA5u h\xECnh Supabase URL & Anon Key" };
+  }
+  const db = getSupabaseAdmin() || supabase;
+  const reservedCsv = `(${[
+    RESERVED_CONTEST_ID,
+    RESERVED_RESOURCES_ID,
+    RESERVED_MEDIA_LIBRARY_ID,
+    RESERVED_DEPARTMENTS_ID
+  ].join(",")})`;
+  try {
+    const { data: itemsData, error: itemsErr } = await db.from("content_items").select("id, slug, is_deleted, published_revision_id, latest_draft_revision_id").not("id", "in", reservedCsv);
+    if (itemsErr) {
+      console.warn("[handleGetCmsArticles items error]", itemsErr.message);
+    }
+    const deletedItemIds = /* @__PURE__ */ new Set();
+    const itemSlugMap = /* @__PURE__ */ new Map();
+    if (itemsData) {
+      for (const item of itemsData) {
+        if (item.is_deleted) deletedItemIds.add(item.id);
+        if (item.slug) itemSlugMap.set(item.id, item.slug);
+      }
+    }
+    let revsQuery = db.from("content_revisions").select("id, item_id, title, summary, data, status, created_at, updated_at, author_id").not("item_id", "in", reservedCsv).neq("status", "archived").order("updated_at", { ascending: false });
+    if (options?.publishedOnly) {
+      revsQuery = revsQuery.eq("status", "published");
+    }
+    const { data: revsData, error: revsErr } = await revsQuery;
+    if (revsErr) {
+      return { success: false, error: `L\u1ED7i truy v\u1EA5n revisions: ${revsErr.message}` };
+    }
+    if (!revsData || revsData.length === 0) {
+      return { success: true, articles: [], total: 0 };
+    }
+    const EXACT_DELETED_TEST_IDS = /* @__PURE__ */ new Set([
+      "art-1794931991567",
+      "art-1794934461061",
+      "art-1794909786816",
+      toValidUuid("art-1794931991567"),
+      toValidUuid("art-1794934461061"),
+      toValidUuid("art-1794909786816"),
+      "6be75125-52eb-4678-b0ee-c94de607b24e",
+      "d0000000-0000-0000-0000-000000000004",
+      "d0000000-0000-0000-0000-000000000003"
+    ]);
+    const filteredRevs = revsData.filter((r) => {
+      if (r.item_id === RESERVED_CONTEST_ID || r.item_id === RESERVED_RESOURCES_ID || r.item_id === RESERVED_MEDIA_LIBRARY_ID || r.item_id === RESERVED_DEPARTMENTS_ID) return false;
+      if (deletedItemIds.has(r.item_id) || deletedItemIds.has(r.id)) return false;
+      if (r.status === "archived") return false;
+      const title = (r.title || "").trim();
+      if (title.includes("H\u1ED3 S\u01A1 H\u1ED9i Thi") || title.includes("Kho T\u01B0 Li\u1EC7u S\u1ED1 H\xF3a") || title.includes("Kho Media") || title.includes("Danh M\u1EE5c T\u1ED5 Chuy\xEAn M\xF4n")) return false;
+      if (title === "Test" || title === "B\u1EA3n th\u1EA3o nghi\xEAn c\u1EE9u Di ch\xFAc B\xE1c H\u1ED3" || title === "L\u1EDDi k\xEAu g\u1ECDi to\xE0n qu\u1ED1c kh\xE1ng chi\u1EBFn n\u0103m 1946" && r.status === "rejected") {
+        return false;
+      }
+      if (r.data && r.data.slug === "test") {
+        return false;
+      }
+      const rId = r.id || "";
+      const rItem = r.item_id || "";
+      const rLegacy = r.data && r.data.legacy_id || "";
+      if (EXACT_DELETED_TEST_IDS.has(rId) || EXACT_DELETED_TEST_IDS.has(rItem) || EXACT_DELETED_TEST_IDS.has(rLegacy)) {
+        return false;
+      }
+      return true;
+    });
+    const seenItemIds = /* @__PURE__ */ new Set();
+    const mappedArticles = [];
+    for (const rev of filteredRevs) {
+      const itemId = rev.item_id || rev.id;
+      if (seenItemIds.has(itemId)) continue;
+      seenItemIds.add(itemId);
+      const rData = rev.data || {};
+      const articleId = rData.legacy_id && rData.legacy_id.startsWith("art-") ? rData.legacy_id : itemId;
+      const slug = rData.slug || itemSlugMap.get(itemId) || generateSlug(rev.title);
+      mappedArticles.push({
+        id: articleId,
+        title: rev.title,
+        slug,
+        summary: rev.summary || "",
+        content: rData.content || "",
+        category: rData.category || "article",
+        topic: rData.topic || "Kh\xF4ng gian v\u0103n h\xF3a H\u1ED3 Ch\xED Minh",
+        featured_image: rData.featured_image || "",
+        media_assets: Array.isArray(rData.media_assets) ? rData.media_assets : [],
+        references: rData.references || "",
+        audio_url: rData.audio_url || "",
+        audio_duration: rData.audio_duration || "",
+        quote_id: rData.quote_id,
+        custom_quote: rData.custom_quote || "",
+        pdf_attachment: rData.pdf_attachment || void 0,
+        status: rev.status || "draft",
+        author_id: rData.author_id || rev.author_id || "",
+        author_name: rData.author_name || "Ban Bi\xEAn T\u1EADp THCS Nguy\u1EC5n Trung Tr\u1EF1c",
+        created_at: rev.created_at || "",
+        updated_at: rev.updated_at || rev.created_at || "",
+        is_featured_hero: !!rData.is_featured_hero
+      });
+    }
+    return {
+      success: true,
+      articles: mappedArticles,
+      total: mappedArticles.length
+    };
+  } catch (err) {
+    console.error("[handleGetCmsArticles Exception]", err);
+    return { success: false, error: err?.message || "L\u1ED7i ngo\u1EA1i l\u1EC7 khi t\u1EA3i b\xE0i vi\u1EBFt t\u1EEB Cloud" };
+  }
+}
+
 // src/rag/storage/persistentStore.ts
 var PersistenceError = class extends Error {
   statusCode;
@@ -3552,20 +3745,91 @@ var PersistentRagStore = class {
     return removed;
   }
   /**
-   * Get all approved chunks for retrieval indexing (hydrates directly from Supabase + seed corpus
-   * so every serverless container indexes newly approved custom documents!)
+   * Strip markdown images/video tags/alignment wrappers from CMS articles for clean RAG indexing
+   */
+  stripCmsMarkup(raw) {
+    return (raw || "").replace(/!\[[^\]]*\]\([^)]+\)/g, " ").replace(/\[VIDEO:[^\]]+\]/gi, " ").replace(/\[\/?(left|center|right|justify)\]/gi, "\n").replace(/data:image\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=\s]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+  }
+  /**
+   * Get all approved chunks for retrieval indexing:
+   * Automatically merges:
+   *   1) Approved RAG documents (45 built-in corpus + custom uploaded rag_documents)
+   *   2) ALL published CMS articles from the website (Auto-Sync CMS -> Chatbot, zero double-entry!)
    */
   async getAllApprovedChunks() {
     const approvedDocs = await this.getDocuments("APPROVED", true);
     const result = [];
+    const seenTitles = /* @__PURE__ */ new Set();
     for (const doc of approvedDocs) {
       documentRegistry.hydrateDocument(doc);
+      seenTitles.add((doc.title || "").trim().toLowerCase());
       let chunks = this.localChunks.get(doc.documentId);
       if (!chunks || chunks.length === 0) {
         chunks = documentIngestion.reprocessDocument(doc);
         this.localChunks.set(doc.documentId, chunks);
       }
       result.push(...chunks);
+    }
+    if (this.isSupabaseLive) {
+      try {
+        const cmsRes = await handleGetCmsArticles({ publishedOnly: true });
+        if (cmsRes.success && Array.isArray(cmsRes.articles)) {
+          for (const art of cmsRes.articles) {
+            if (!art || art.status !== "published") continue;
+            const cleanBody = this.stripCmsMarkup(art.content || "");
+            const combinedText = [art.title, art.summary, cleanBody, art.references ? `Ngu\u1ED3n tham kh\u1EA3o: ${art.references}` : ""].filter(Boolean).join("\n\n").trim();
+            if (combinedText.length < 40) continue;
+            const cmsDocId = `CMS-${art.id || art.slug}`;
+            const dateStr = (art.updated_at || art.created_at || "2026-11-30").slice(0, 10);
+            const deepLink = `/?tu-lieu=${encodeURIComponent(art.id || art.slug)}#resources`;
+            const cmsDoc = {
+              documentId: cmsDocId,
+              title: art.title,
+              description: art.summary || "",
+              documentType: art.category === "book" ? "book" : "article",
+              category: art.topic || "Kh\xF4ng gian v\u0103n h\xF3a H\u1ED3 Ch\xED Minh",
+              author: art.author_name || "Ban Bi\xEAn T\u1EADp THCS Nguy\u1EC5n Trung Tr\u1EF1c",
+              publisher: "B\xE0i vi\u1EBFt \u0111\xE3 duy\u1EC7t 4 m\u1EAFt tr\xEAn Website Tr\u01B0\u1EDDng THCS Nguy\u1EC5n Trung Tr\u1EF1c",
+              sourceUrl: deepLink,
+              originalFileName: `${art.slug || cmsDocId}.md`,
+              mimeType: "text/markdown",
+              checksum: `cms-${cmsDocId}-${dateStr}`,
+              fileSize: combinedText.length,
+              createdAt: art.created_at || dateStr,
+              updatedAt: art.updated_at || dateStr,
+              approvalStatus: "APPROVED",
+              isAllowedForRag: true,
+              version: 1,
+              topics: [art.topic || "Kh\xF4ng gian v\u0103n h\xF3a H\u1ED3 Ch\xED Minh", art.category || "article"].filter(Boolean),
+              content: combinedText,
+              chunksCount: 0,
+              metadata: {
+                dateOrEra: dateStr,
+                sourceType: "cms_article",
+                articleId: art.id || art.slug
+              }
+            };
+            const cached = this.localChunks.get(cmsDocId);
+            const cachedUpdatedAt = cached?.[0]?.metadata?.updatedAt;
+            let cmsChunks = cached;
+            if (!cmsChunks || cmsChunks.length === 0 || cachedUpdatedAt !== cmsDoc.updatedAt) {
+              cmsChunks = documentIngestion.reprocessDocument(cmsDoc).map((c) => ({
+                ...c,
+                metadata: {
+                  ...c.metadata || {},
+                  sourceUrl: deepLink,
+                  sourceType: "cms_article",
+                  updatedAt: cmsDoc.updatedAt
+                }
+              }));
+              this.localChunks.set(cmsDocId, cmsChunks);
+            }
+            result.push(...cmsChunks);
+          }
+        }
+      } catch (cmsSyncErr) {
+        console.warn("[PersistentRagStore] CMS auto-sync warning:", cmsSyncErr);
+      }
     }
     return result;
   }
@@ -3828,7 +4092,7 @@ var RagRuntimeManager = class {
     this.retriever = new HybridRetriever();
     this.answerEngine = new AnswerEngine({
       retrievalEngine: this.retriever,
-      geminiApiKey: typeof import.meta !== "undefined" ? import.meta.env?.VITE_GEMINI_API_KEY : void 0
+      primaryProvider: new GeminiProvider()
     });
   }
   /**

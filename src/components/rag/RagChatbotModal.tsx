@@ -41,6 +41,7 @@ export const RagChatbotModal: React.FC<RagChatbotModalProps> = ({
     totalDocuments: number;
     approvedDocuments: number;
     totalChunks: number;
+    geminiConfigured?: boolean;
   } | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -69,7 +70,7 @@ export const RagChatbotModal: React.FC<RagChatbotModalProps> = ({
           {
             id: 'msg-welcome',
             sender: 'assistant',
-            text: `Xin chào quý thầy cô và các em học sinh Trường THCS Nguyễn Trung Trực!\n\nTôi là **Bạn Đồng Hành Văn Hóa Hồ Chí Minh** – Trợ lý AI đồng hành tìm hiểu tư tưởng, đạo đức, phong cách Bác Hồ và truyền thống lịch sử hào hùng của dân tộc.\n\n✨ **Đặc điểm nổi bật:**\n• **Nguồn gốc chuẩn xác:** 100% câu trả lời được đối soát trực tiếp từ 45 tư liệu chính thống đã qua quy trình thẩm định 4 mắt của nhà trường.\n• **Trích dẫn minh bạch:** Luôn đính kèm tên tài liệu, trang đoạn và liên kết đối chiếu nguyên tác.\n• **Đồng hành học đường:** Hỗ trợ bài học đạo đức, phong trào Đội, bồi dưỡng lý tưởng cách mạng và trả lời các thắc mắc lịch sử.\n\n*Mời thầy cô và các em chọn câu hỏi gợi ý bên dưới hoặc tự nhập câu hỏi vào khung chat nhé!*`,
+            text: `Xin chào quý thầy cô và các em học sinh Trường THCS Nguyễn Trung Trực!\n\nTôi là **Bạn Đồng Hành Văn Hóa Hồ Chí Minh** – Trợ lý AI đồng hành tìm hiểu tư tưởng, đạo đức, phong cách Bác Hồ và truyền thống lịch sử hào hùng của dân tộc.\n\n✨ **Điểm nổi bật:**\n• **Tự động đồng bộ kho tri thức:** Đối soát trực tiếp từ toàn bộ **bài viết đã xuất bản trên website** và **kho tư liệu chính thống** của nhà trường.\n• **Trích dẫn mở thẳng bài gốc:** Đính kèm nguồn tài liệu để thầy cô và các em bấm xem ngay bài viết chi tiết trên website.\n• **Hội thoại nối tiếp tự nhiên:** Em có thể hỏi nối tiếp nhiều lượt về cùng một chủ đề để được giải thích sâu hơn.\n\n*Mời thầy cô và các em chọn câu hỏi gợi ý bên dưới hoặc tự nhập câu hỏi vào khung chat nhé!*`,
             timestamp: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
           }
         ]);
@@ -117,12 +118,29 @@ export const RagChatbotModal: React.FC<RagChatbotModalProps> = ({
       timestamp: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
     };
 
+    const recentHistory = messages
+      .filter(
+        m =>
+          !m.id.startsWith('msg-welcome') &&
+          !m.id.startsWith('msg-disabled') &&
+          !m.id.startsWith('welcome-') &&
+          !m.id.startsWith('err-')
+      )
+      .slice(-6)
+      .map(m => ({
+        role: m.sender as 'user' | 'assistant',
+        text: m.text.slice(0, 700)
+      }));
+
     setMessages(prev => [...prev, userMessage]);
     setInputQuery('');
     setIsLoading(true);
 
     try {
-      const ragRes = await RagService.askQuestion(text);
+      const ragRes = await RagService.askQuestion(text, {
+        history: recentHistory,
+        userRole
+      });
       const assistantMessage: ChatMessage = {
         id: `asst-${Date.now()}`,
         sender: 'assistant',
@@ -185,12 +203,12 @@ export const RagChatbotModal: React.FC<RagChatbotModalProps> = ({
                 <span>•</span>
                 <span className="text-heritage-gold-300 font-mono text-[10px] inline-flex items-center space-x-1">
                   <Database className="w-3 h-3 text-heritage-gold-400" />
-                  <span>{systemStats ? `${systemStats.approvedDocuments} tư liệu (${systemStats.totalChunks} đoạn)` : '45 tư liệu'}</span>
+                  <span>{systemStats ? `${systemStats.approvedDocuments} tài liệu & bài viết` : 'Đang đồng bộ...'}</span>
                 </span>
                 <span>•</span>
                 <span className="inline-flex items-center space-x-1 px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  <span>Vận hành chính thức</span>
+                  <span>{systemStats?.geminiConfigured ? 'Gemini 2.5 Flash' : 'Đồng bộ CMS tự động'}</span>
                 </span>
               </div>
             </div>
@@ -295,7 +313,7 @@ export const RagChatbotModal: React.FC<RagChatbotModalProps> = ({
               </div>
               <div className="bg-white rounded-2xl rounded-tl-none p-3.5 shadow-sm border border-heritage-ivory-300 flex items-center space-x-2.5 text-xs text-heritage-ink-600">
                 <Loader2 className="w-4 h-4 animate-spin text-heritage-red-700" />
-                <span>Đang truy xuất kho tư liệu và kiểm định bằng chứng...</span>
+                <span>Đang tra cứu kho tư liệu & bài viết của nhà trường...</span>
               </div>
             </div>
           )}

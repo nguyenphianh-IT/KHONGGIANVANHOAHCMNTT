@@ -6,6 +6,7 @@
 
 import {
   RagAnswerResponse,
+  RagChatTurn,
   ScoredChunk,
   RealKnowledgeDocument,
   DocumentChunk,
@@ -74,15 +75,26 @@ export class RagService {
   }
 
   /**
-   * Submit question to RAG Runtime
+   * Submit question to RAG Runtime (supports multi-turn history & audience role)
    */
-  public static async askQuestion(query: string): Promise<RagAnswerResponse> {
+  public static async askQuestion(
+    query: string,
+    options?: {
+      history?: RagChatTurn[];
+      userRole?: 'student' | 'teacher' | 'guest';
+    }
+  ): Promise<RagAnswerResponse> {
     try {
       const headers = await this.getHeaders();
       const response = await fetch(`${this.apiBase}/query`, {
         method: 'POST',
         headers,
-        body: JSON.stringify({ query, topK: 4 })
+        body: JSON.stringify({
+          query,
+          topK: 6,
+          history: options?.history,
+          userRole: options?.userRole
+        })
       });
 
       if (response.ok) {
@@ -95,7 +107,11 @@ export class RagService {
       console.warn('[RagService] API fetch failed, falling back to in-memory runtime:', err);
     }
 
-    return ragRuntime.query(query);
+    return ragRuntime.query(query, {
+      topK: 6,
+      history: options?.history,
+      userRole: options?.userRole
+    });
   }
 
   /**
@@ -125,6 +141,7 @@ export class RagService {
     totalDocuments: number;
     approvedDocuments: number;
     totalChunks: number;
+    geminiConfigured?: boolean;
   }> {
     try {
       const response = await fetch(`${this.apiBase}/health`);
@@ -135,7 +152,8 @@ export class RagService {
             status: json.data.status,
             totalDocuments: json.data.stats.totalDocuments,
             approvedDocuments: json.data.stats.approvedDocuments,
-            totalChunks: json.data.stats.totalChunks
+            totalChunks: json.data.stats.totalChunks,
+            geminiConfigured: Boolean(json.data.geminiConfigured)
           };
         }
       }
@@ -148,7 +166,8 @@ export class RagService {
       status: health.status,
       totalDocuments: health.stats.totalDocuments,
       approvedDocuments: health.stats.approvedDocuments,
-      totalChunks: health.stats.totalChunks
+      totalChunks: health.stats.totalChunks,
+      geminiConfigured: false
     };
   }
 

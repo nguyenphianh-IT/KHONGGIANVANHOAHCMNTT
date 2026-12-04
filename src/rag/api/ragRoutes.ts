@@ -261,8 +261,21 @@ export async function handleQueryRoute(body: any): Promise<ApiResponse> {
     }
 
     await ensureRagRuntimeSynced();
-    const topK = typeof body?.topK === 'number' ? Math.min(10, Math.max(1, body.topK)) : 4;
-    const answerResponse = await ragRuntime.query(query, { topK });
+    const topK = typeof body?.topK === 'number' ? Math.min(10, Math.max(1, body.topK)) : 6;
+    const rawHistory = Array.isArray(body?.history) ? body.history : [];
+    const history = rawHistory
+      .filter((h: any) => h && typeof h.text === 'string' && h.text.trim())
+      .slice(-6)
+      .map((h: any) => ({
+        role: (h.role === 'assistant' ? 'assistant' : 'user') as 'user' | 'assistant',
+        text: h.text.trim().slice(0, 800)
+      }));
+    const userRole =
+      body?.userRole === 'teacher' || body?.userRole === 'guest' || body?.userRole === 'student'
+        ? body.userRole
+        : 'student';
+
+    const answerResponse = await ragRuntime.query(query, { topK, history, userRole });
 
     // Telemetry log
     persistentRagStore.logRetrieval({
@@ -328,15 +341,21 @@ export async function handleSearchRoute(queryParams: URLSearchParams | Record<st
  */
 export async function handleHealthRoute(): Promise<ApiResponse> {
   try {
+    await ensureRagRuntimeSynced();
     const health = ragRuntime.getHealth();
     const dbHealth = await persistentRagStore.checkStagingHealth();
+    const procEnv = (globalThis as any).process?.env || {};
+    const geminiConfigured = Boolean(
+      procEnv.GEMINI_API_KEY || procEnv.GOOGLE_AI_API_KEY || procEnv.VITE_GEMINI_API_KEY
+    );
     return {
       success: true,
       statusCode: 200,
       data: {
         ...health,
-        backendType: 'Deployable RAG Service (Phase 03 - Staging)',
-        environment: (globalThis as any).process?.env?.VERCEL_ENV || (globalThis as any).process?.env?.APP_ENV || 'staging',
+        geminiConfigured,
+        backendType: 'Deployable RAG Service (CMS Auto-Sync + Gemini 2.5 Flash)',
+        environment: procEnv.VERCEL_ENV || procEnv.APP_ENV || 'staging',
         activeRegistryDocs: documentRegistry.getAllDocuments().length,
         approvedDocs: documentRegistry.getApprovedRagDocuments().length,
         database: dbHealth
