@@ -124,12 +124,21 @@ export class GeminiProvider implements IAIProvider {
       throw new Error('GEMINI_API_KEY is not configured');
     }
 
-    // Build concise context snippet (trim each chunk so Gemini responds in ~1.5-2.5s)
-    const contextSnippet = contextChunks
-      .slice(0, 5)
+    // Select at most 2 distinct highest-scoring sources so citations stay concise and never duplicate the same article
+    const selectedChunks: ScoredChunk[] = [];
+    const seenDocIds = new Set<string>();
+    for (const sc of contextChunks) {
+      if (seenDocIds.has(sc.chunk.documentId)) continue;
+      seenDocIds.add(sc.chunk.documentId);
+      selectedChunks.push(sc);
+      if (selectedChunks.length >= 2) break;
+    }
+
+    // Build concise context snippet from the top 1-2 unique sources
+    const contextSnippet = selectedChunks
       .map(
         (sc, idx) =>
-          `[${idx + 1}] Nguồn: ${sc.chunk.documentTitle} (${sc.chunk.sectionOrPage})\nNội dung: ${sc.chunk.content.slice(0, 750)}`
+          `[${idx + 1}] Nguồn: ${sc.chunk.documentTitle} (${sc.chunk.sectionOrPage})\nNội dung: ${sc.chunk.content.slice(0, 1000)}`
       )
       .join('\n\n');
 
@@ -244,8 +253,8 @@ export class GeminiProvider implements IAIProvider {
       throw new Error(`Gemini API error: ${errors.join(' | ') || 'Empty response'}`);
     }
 
-    // Generate citations matching context chunks
-    const citations: RagCitation[] = contextChunks.map((sc, idx) => ({
+    // Generate concise citations matching the 1-2 selected unique sources
+    const citations: RagCitation[] = selectedChunks.map((sc, idx) => ({
       citationId: `[${idx + 1}]`,
       chunkId: sc.chunk.id,
       documentId: sc.chunk.documentId,

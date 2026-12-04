@@ -624,8 +624,12 @@ var LocalGroundedEngine = class {
     const citations = [];
     const evidenceParagraphs = [];
     let citationIndex = 1;
+    const seenDocIds = /* @__PURE__ */ new Set();
     for (const sc of relevantChunks) {
       const chunk = sc.chunk;
+      if (seenDocIds.has(chunk.documentId)) continue;
+      seenDocIds.add(chunk.documentId);
+      if (citations.length >= 2) break;
       const snippet = chunk.content.length > 200 ? `${chunk.content.substring(0, 200)}...` : chunk.content;
       citations.push({
         citationId: `[${citationIndex}]`,
@@ -825,9 +829,17 @@ var GeminiProvider = class {
     if (!apiKey) {
       throw new Error("GEMINI_API_KEY is not configured");
     }
-    const contextSnippet = contextChunks.slice(0, 5).map(
+    const selectedChunks = [];
+    const seenDocIds = /* @__PURE__ */ new Set();
+    for (const sc of contextChunks) {
+      if (seenDocIds.has(sc.chunk.documentId)) continue;
+      seenDocIds.add(sc.chunk.documentId);
+      selectedChunks.push(sc);
+      if (selectedChunks.length >= 2) break;
+    }
+    const contextSnippet = selectedChunks.map(
       (sc, idx) => `[${idx + 1}] Ngu\u1ED3n: ${sc.chunk.documentTitle} (${sc.chunk.sectionOrPage})
-N\u1ED9i dung: ${sc.chunk.content.slice(0, 750)}`
+N\u1ED9i dung: ${sc.chunk.content.slice(0, 1e3)}`
     ).join("\n\n");
     const historyText = Array.isArray(options?.history) && options.history.length > 0 ? options.history.slice(-6).map((h) => `${h.role === "user" ? "Ng\u01B0\u1EDDi h\u1ECFi" : "Tr\u1EE3 l\xFD"}: ${h.text.slice(0, 350)}`).join("\n") : void 0;
     const promptText = buildUserPrompt(query, contextSnippet, {
@@ -918,7 +930,7 @@ N\u1ED9i dung: ${sc.chunk.content.slice(0, 750)}`
     if (!candidateText.trim()) {
       throw new Error(`Gemini API error: ${errors.join(" | ") || "Empty response"}`);
     }
-    const citations = contextChunks.map((sc, idx) => ({
+    const citations = selectedChunks.map((sc, idx) => ({
       citationId: `[${idx + 1}]`,
       chunkId: sc.chunk.id,
       documentId: sc.chunk.documentId,

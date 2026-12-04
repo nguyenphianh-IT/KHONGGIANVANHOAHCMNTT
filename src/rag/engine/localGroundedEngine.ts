@@ -93,8 +93,12 @@ export class LocalGroundedEngine {
     }[] = [];
 
     let citationIndex = 1;
+    const seenDocIds = new Set<string>();
     for (const sc of relevantChunks) {
       const chunk = sc.chunk;
+      if (seenDocIds.has(chunk.documentId)) continue;
+      seenDocIds.add(chunk.documentId);
+      if (citations.length >= 2) break;
       const snippet = chunk.content.length > 200 ? `${chunk.content.substring(0, 200)}...` : chunk.content;
 
       citations.push({
