@@ -307,14 +307,14 @@ export class RagService {
         }
       } else {
         const errJson = await response.json().catch(() => ({}));
-        // If 403 (explicit governance rejection like Four-Eyes principle), bubble up the error immediately
-        if (response.status === 403) {
-          return {
-            success: false,
-            error: errJson.error || 'Vi phạm nguyên tắc Phê duyệt 4 mắt: Không được phép duyệt tài liệu này.'
-          };
-        }
-        console.warn(`[RagService] Approve API returned ${response.status}, falling back to local persistent store:`, errJson);
+        return {
+          success: false,
+          error:
+            errJson.error ||
+            (response.status === 403
+              ? 'Vi phạm nguyên tắc Phê duyệt 4 mắt: Không được phép duyệt tài liệu này.'
+              : `Phê duyệt tài liệu thất bại (HTTP ${response.status}).`)
+        };
       }
     } catch (err: any) {
       console.warn('[RagService] Approve API network error, updating locally:', err);

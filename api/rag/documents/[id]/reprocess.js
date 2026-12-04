@@ -3304,6 +3304,8 @@ var PersistentRagStore = class {
    * Save a newly ingested document & its chunks
    */
   async saveIngestedDocument(doc, chunks) {
+    await this.ensureInitialized();
+    documentRegistry.hydrateDocument(doc);
     this.localChunks.set(doc.documentId, chunks);
     if (!this.isSupabaseLive) {
       return {

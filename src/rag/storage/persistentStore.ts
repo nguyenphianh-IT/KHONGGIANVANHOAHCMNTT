@@ -247,6 +247,8 @@ export class PersistentRagStore {
     doc: RealKnowledgeDocument,
     chunks: DocumentChunk[]
   ): Promise<{ localSaved: boolean; remoteSaved: boolean; remoteError?: string }> {
+    await this.ensureInitialized();
+    documentRegistry.hydrateDocument(doc);
     this.localChunks.set(doc.documentId, chunks);
 
     if (!this.isSupabaseLive) {
