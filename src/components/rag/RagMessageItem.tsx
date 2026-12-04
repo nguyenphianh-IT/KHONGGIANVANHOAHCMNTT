@@ -197,7 +197,7 @@ export const RagMessageItem: React.FC<RagMessageItemProps> = ({ message, userRol
           )}
 
           {/* Main message text */}
-          <div className="text-heritage-ink-900">{renderFormattedText(message.text)}</div>
+          <div className={isUser ? 'text-white' : 'text-heritage-ink-900'}>{renderFormattedText(message.text)}</div>
 
           {/* Citations Viewer if assistant message */}
           {!isUser && message.ragResponse && message.ragResponse.citations.length > 0 && (

@@ -109,13 +109,23 @@ export class GeminiProvider implements IAIProvider {
       userRole: options?.userRole
     });
 
-    const candidateModels = Array.from(new Set([this.model, 'gemini-2.5-flash', 'gemini-2.0-flash']));
+    const candidateModels = Array.from(
+      new Set([this.model, 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'])
+    );
     let candidateText = '';
     let usedModel = this.model;
     let lastErr = '';
 
     for (const modelName of candidateModels) {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+      const generationConfig: Record<string, any> = {
+        temperature: 0.25,
+        maxOutputTokens: 2048
+      };
+      if (modelName.startsWith('gemini-2.5')) {
+        generationConfig.thinkingConfig = { thinkingBudget: 0 };
+      }
+
       const response = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -126,20 +136,28 @@ export class GeminiProvider implements IAIProvider {
           contents: [
             { role: 'user', parts: [{ text: promptText }] }
           ],
-          generationConfig: {
-            temperature: 0.25,
-            maxOutputTokens: 1400
-          }
+          generationConfig
         })
       });
 
       if (response.ok) {
         const data = await response.json();
-        candidateText = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const parts = data.candidates?.[0]?.content?.parts || [];
+        candidateText = parts
+          .filter((p: any) => typeof p?.text === 'string' && !p?.thought)
+          .map((p: any) => p.text)
+          .join('')
+          .trim();
         usedModel = modelName;
-        if (candidateText.trim()) break;
+        if (candidateText) break;
+        lastErr = `${modelName}: Empty text (finishReason=${data.candidates?.[0]?.finishReason || 'unknown'})`;
       } else {
-        lastErr = `${modelName}: HTTP ${response.status} ${response.statusText}`;
+        let detail = '';
+        try {
+          const errJson = await response.json();
+          detail = errJson?.error?.message ? ` - ${String(errJson.error.message).slice(0, 140)}` : '';
+        } catch {}
+        lastErr = `${modelName}: HTTP ${response.status}${detail}`;
         if (response.status === 401 || response.status === 403) {
           break; // Invalid API key, don't retry other models
         }

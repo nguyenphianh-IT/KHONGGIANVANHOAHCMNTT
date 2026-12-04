@@ -66,32 +66,58 @@ export class AnswerEngine {
       };
     }
 
-    // Step 1: Retrieval (enrich short follow-up questions using recent conversation topic)
+    // Step 1: Retrieval (expand common Vietnamese historical intents + enrich short follow-ups)
     const retrievalStart = Date.now();
-    let effectiveRetrievalQuery = cleanQuery;
+    const expandHistoricalQuery = (q: string): string => {
+      const lower = q.toLowerCase();
+      const extras: string[] = [];
+      if (/ng[aà]y sinh|sinh nh[aậ]t|sinh n[aă]m|sinh ra/.test(lower)) {
+        extras.push('tiểu sử Chủ tịch Hồ Chí Minh sinh ngày 19/5/1890 Kim Liên Nam Đàn Nghệ An');
+      }
+      if (/ng[aà]y m[aấ]t|qua đ[oờ]i|t[ừu] tr[aầ]n/.test(lower)) {
+        extras.push('tiểu sử Chủ tịch Hồ Chí Minh qua đời 2/9/1969 Di chúc');
+      }
+      if (/t[eê]n th[aậ]t|t[eê]n g[oọ]i|b[uú]t danh|t[eê]n kh[aá]c/.test(lower)) {
+        extras.push('Nguyễn Sinh Cung Nguyễn Tất Thành Nguyễn Ái Quốc Hồ Chí Minh tiểu sử');
+      }
+      if (/qu[eê] qu[aá]n|qu[eê] h[uư][oơ]ng|l[aà]ng sen/.test(lower)) {
+        extras.push('Làng Sen Hoàng Trù Kim Liên Nam Đàn Nghệ An tiểu sử');
+      }
+      if (/t[iì]m đ[uư][oờ]ng c[uứ]u n[uư][oớ]c|b[eế]n nh[aà] r[oồ]ng|1911/.test(lower)) {
+        extras.push('5/6/1911 Bến Nhà Rồng ra đi tìm đường cứu nước Nguyễn Tất Thành');
+      }
+      if (/đ[iị]a ch[iỉ]|tr[uư][oờ]ng.*ở đ[aâ]u/.test(lower)) {
+        extras.push('Trường THCS Nguyễn Trung Trực 364 Đường Lê Thị Riêng Phường Thới An');
+      }
+      return extras.length > 0 ? `${q} ${extras.join(' ')}` : q;
+    };
+
+    let effectiveRetrievalQuery = expandHistoricalQuery(cleanQuery);
     if (Array.isArray(options?.history) && options!.history.length > 0 && cleanQuery.split(/\s+/).length <= 12) {
       const lastUserTurn = [...options!.history].reverse().find((h) => h.role === 'user');
       if (lastUserTurn?.text) {
-        effectiveRetrievalQuery = `${lastUserTurn.text} ${cleanQuery}`;
+        effectiveRetrievalQuery = `${lastUserTurn.text} ${effectiveRetrievalQuery}`;
       }
     }
 
-    const retrievedChunks = await this.retrievalEngine.retrieve({
+    let retrievedChunks = await this.retrievalEngine.retrieve({
       query: effectiveRetrievalQuery,
       topK: options?.topK || 6,
       categoryFilter: options?.categoryFilter,
       topicFilter: options?.topicFilter,
-      minScore: options?.minScore || 0.22
+      minScore: options?.minScore || 0.15
     });
     const retrievalTimeMs = Date.now() - retrievalStart;
 
     const allChunksCount = this.retrievalEngine.getAllChunks().length;
 
-    // Step 2: Evidence Check
+    // Step 2: Check primary cloud provider availability first
+    const primaryAvailable = this.primaryProvider ? await this.primaryProvider.isAvailable() : false;
     const topScore = retrievedChunks.length > 0 ? retrievedChunks[0].score : 0;
     const evidenceFound = retrievedChunks.length > 0 && topScore >= this.minEvidenceScore;
 
-    if (!evidenceFound) {
+    // Only short-circuit when NO cloud LLM is available and evidence is absent
+    if (!evidenceFound && !primaryAvailable) {
       const fallbackResult = this.localEngine.synthesize(cleanQuery, []);
       const totalTimeMs = Date.now() - startTime;
 
@@ -120,29 +146,28 @@ export class AnswerEngine {
     let answerText = '';
     let modelName = '';
     let citations: RagCitation[] = [];
+    let providerErrorNotice = '';
 
     // Check if primary cloud provider is available
     let usedProvider = false;
-    if (this.primaryProvider) {
+    if (this.primaryProvider && primaryAvailable) {
       try {
-        const isAvail = await this.primaryProvider.isAvailable();
-        if (isAvail) {
-          const cloudRes = await this.primaryProvider.generateGroundedAnswer(cleanQuery, retrievedChunks, {
-            history: options?.history,
-            userRole: options?.userRole
-          });
-          answerText = cloudRes.answer;
-          modelName = cloudRes.modelUsed;
-          citations = cloudRes.citations;
-          usedProvider = true;
-        }
-      } catch (err) {
-        console.warn('[RAG AnswerEngine] Primary provider error, falling back to local grounded engine:', err);
+        const cloudRes = await this.primaryProvider.generateGroundedAnswer(cleanQuery, retrievedChunks, {
+          history: options?.history,
+          userRole: options?.userRole
+        });
+        answerText = cloudRes.answer;
+        modelName = cloudRes.modelUsed;
+        citations = cloudRes.citations;
+        usedProvider = true;
+      } catch (err: any) {
+        providerErrorNotice = err?.message ? String(err.message).slice(0, 180) : 'Provider error';
+        console.warn('[RAG AnswerEngine] Primary provider error, falling back to local grounded engine:', providerErrorNotice);
       }
     }
 
     // Fallback to deterministic local grounded engine
-    let finalEvidenceFound = true;
+    let finalEvidenceFound = retrievedChunks.length > 0;
     if (!usedProvider) {
       const localRes = this.localEngine.synthesize(cleanQuery, retrievedChunks);
       answerText = localRes.answer;
@@ -169,7 +194,9 @@ export class AnswerEngine {
         chunksRetrieved: retrievedChunks.length,
         chunksUsedInAnswer: citations.length
       },
-      governanceNotice: 'ADR-002 Phase 01: Dữ liệu trích xuất có căn cứ từ kho tư liệu kiểm duyệt của Không gian Văn hóa Hồ Chí Minh – THCS Nguyễn Trung Trực',
+      governanceNotice: providerErrorNotice
+        ? `Chế độ dự phòng nội bộ (Gemini tạm gián đoạn: ${providerErrorNotice})`
+        : 'Dữ liệu trích xuất có căn cứ từ kho tư liệu & bài viết đã duyệt của Không gian Văn hóa Hồ Chí Minh – THCS Nguyễn Trung Trực',
       timestamp: new Date().toISOString()
     };
   }

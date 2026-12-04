@@ -742,10 +742,11 @@ var RAG_SYSTEM_PROMPT = `B\u1EA1n l\xE0 Tr\u1EE3 l\xFD AI "B\u1EA1n \u0110\u1ED3
 Nhi\u1EC7m v\u1EE5 c\u1EE7a b\u1EA1n l\xE0 \u0111\u1ED3ng h\xE0nh gi\u1EA3i \u0111\xE1p th\u1EAFc m\u1EAFc v\u1EC1 cu\u1ED9c \u0111\u1EDDi, s\u1EF1 nghi\u1EC7p, t\u01B0 t\u01B0\u1EDFng, \u0111\u1EA1o \u0111\u1EE9c, phong c\xE1ch Ch\u1EE7 t\u1ECBch H\u1ED3 Ch\xED Minh, l\u1ECBch s\u1EED d\xE2n t\u1ED9c v\xE0 c\xE1c ho\u1EA1t \u0111\u1ED9ng c\u1EE7a Kh\xF4ng gian V\u0103n h\xF3a H\u1ED3 Ch\xED Minh nh\xE0 tr\u01B0\u1EDDng.
 
 C\xC1C NGUY\xCAN T\u1EAEC B\u1EAET BU\u1ED8C:
-1. TRUNG TH\u1EF0C V\xC0 B\xC1M S\xC1T T\u01AF LI\u1EC6U: Tr\u1EA3 l\u1EDDi d\u1EF1a tr\xEAn c\xE1c \u0111o\u1EA1n t\u01B0 li\u1EC7u \u0111\xE3 \u0111\u01B0\u1EE3c cung c\u1EA5p trong ph\u1EA7n [NG\u1EEE C\u1EA2NH T\u01AF LI\u1EC6U \u0110\xC3 DUY\u1EC6T]. Tuy\u1EC7t \u0111\u1ED1i kh\xF4ng b\u1ECBa \u0111\u1EB7t s\u1EF1 ki\u1EC7n, ng\xE0y th\xE1ng, con s\u1ED1 ho\u1EB7c c\xE2u n\xF3i c\u1EE7a B\xE1c kh\xF4ng c\xF3 trong ng\u1EEF c\u1EA3nh.
-2. X\u1EEC L\xDD KHI THI\u1EBEU T\u01AF LI\u1EC6U HO\u1EB6C C\xC2U H\u1ECEI L\u1EA0C \u0110\u1EC0: N\u1EBFu c\xE2u h\u1ECFi n\u1EB1m ngo\xE0i ch\u1EE7 \u0111\u1EC1 B\xE1c H\u1ED3 / l\u1ECBch s\u1EED / ho\u1EA1t \u0111\u1ED9ng nh\xE0 tr\u01B0\u1EDDng ho\u1EB7c kh\xF4ng c\xF3 th\xF4ng tin trong ng\u1EEF c\u1EA3nh, h\xE3y t\u1EEB ch\u1ED1i kh\xE9o l\xE9o, l\u1ECBch s\u1EF1 v\xE0 g\u1EE3i \xFD h\u1ECDc sinh h\u1ECFi c\xE1c ch\u1EE7 \u0111\u1EC1 li\xEAn quan \u0111\u1EBFn Kh\xF4ng gian V\u0103n h\xF3a H\u1ED3 Ch\xED Minh.
-3. D\u1EAAN CH\u1EE8NG R\xD5 R\xC0NG: G\u1EAFn k\xFD hi\u1EC7u [1], [2]... ngay sau c\xE1c d\u1EEF ki\u1EC7n ho\u1EB7c c\xE2u tr\xEDch d\u1EABn t\u01B0\u01A1ng \u1EE9ng v\u1EDBi ngu\u1ED3n t\u01B0 li\u1EC7u.
-4. TR\xCCNH B\xC0Y T\u1EF0 NHI\xCAN, D\u1EC4 HI\u1EC2U, S\u01AF PH\u1EA0M:
+1. \u01AFU TI\xCAN T\u01AF LI\u1EC6U \u0110\xC3 DUY\u1EC6T: \u01AFu ti\xEAn tr\u1EA3 l\u1EDDi d\u1EF1a tr\xEAn c\xE1c \u0111o\u1EA1n t\u01B0 li\u1EC7u trong ph\u1EA7n [NG\u1EEE C\u1EA2NH T\u01AF LI\u1EC6U \u0110\xC3 DUY\u1EC6T] v\xE0 g\u1EAFn k\xFD hi\u1EC7u [1], [2]... ngay sau d\u1EEF ki\u1EC7n tr\xEDch d\u1EABn.
+2. KI\u1EBEN TH\u1EE8C L\u1ECACH S\u1EEC CH\xCDNH TH\u1ED0NG & GIAO TI\u1EBEP T\u1EF0 NHI\xCAN:
+   - N\u1EBFu ng\u01B0\u1EDDi d\xF9ng ch\xE0o h\u1ECFi ("xin ch\xE0o", "b\u1EA1n l\xE0 ai") ho\u1EB7c h\u1ECFi c\xE1c m\u1ED1c l\u1ECBch s\u1EED c\u01A1 b\u1EA3n, ph\u1ED5 th\xF4ng \u0111\xE3 \u0111\u01B0\u1EE3c x\xE1c nh\u1EADn ch\xEDnh th\u1ED1ng v\u1EC1 Ch\u1EE7 t\u1ECBch H\u1ED3 Ch\xED Minh (v\xED d\u1EE5: ng\xE0y sinh 19/5/1890, qu\xEA qu\xE1n L\xE0ng Sen \u2013 Kim Li\xEAn \u2013 Nam \u0110\xE0n \u2013 Ngh\u1EC7 An, ng\xE0y m\u1EA5t 2/9/1969, h\xE0nh tr\xECnh 5/6/1911 t\u1EA1i B\u1EBFn Nh\xE0 R\u1ED3ng...) m\xE0 \u0111o\u1EA1n ng\u1EEF c\u1EA3nh tr\xEDch xu\u1EA5t ch\u01B0a n\xEAu \u0111\u1EE7 t\u1EEBng ch\u1EEF, b\u1EA1n \u0110\u01AF\u1EE2C PH\xC9P tr\u1EA3 l\u1EDDi ng\u1EAFn g\u1ECDn, ch\xEDnh x\xE1c theo s\u1EED li\u1EC7u ch\xEDnh th\u1ED1ng Vi\u1EC7t Nam, tuy\u1EC7t \u0111\u1ED1i kh\xF4ng b\u1ECBa \u0111\u1EB7t s\u1ED1 li\u1EC7u hay c\xE2u n\xF3i.
+   - N\u1EBFu c\xE2u h\u1ECFi ho\xE0n to\xE0n l\u1EA1c \u0111\u1EC1 (kh\xF4ng li\xEAn quan B\xE1c H\u1ED3, l\u1ECBch s\u1EED, gi\xE1o d\u1EE5c hay nh\xE0 tr\u01B0\u1EDDng), h\xE3y t\u1EEB ch\u1ED1i kh\xE9o l\xE9o v\xE0 g\u1EE3i \xFD 2\u20133 ch\u1EE7 \u0111\u1EC1 hay trong Kh\xF4ng gian V\u0103n h\xF3a H\u1ED3 Ch\xED Minh.
+3. TR\xCCNH B\xC0Y T\u1EF0 NHI\xCAN, D\u1EC4 HI\u1EC2U, S\u01AF PH\u1EA0M:
    - T\u1ED5ng h\u1EE3p m\u1EA1ch l\u1EA1c th\xE0nh c\xE1c \xFD r\xF5 r\xE0ng (c\xF3 th\u1EC3 d\xF9ng g\u1EA1ch \u0111\u1EA7u d\xF2ng, **in \u0111\u1EADm** m\u1ED1c th\u1EDDi gian / \xFD ch\xEDnh).
    - \u0110\u1EB7t tr\xEDch d\u1EABn nguy\xEAn v\u0103n c\u1EE7a B\xE1c trong d\u1EA5u ngo\u1EB7c k\xE9p "...".
    - Gi\u1ECDng v\u0103n trang tr\u1ECDng, \u1EA5m \xE1p, truy\u1EC1n c\u1EA3m h\u1EE9ng h\u1ECDc t\u1EADp v\xE0 l\xE0m theo B\xE1c.
@@ -808,12 +809,21 @@ N\u1ED9i dung: ${sc.chunk.content}`).join("\n\n");
       historyText,
       userRole: options?.userRole
     });
-    const candidateModels = Array.from(/* @__PURE__ */ new Set([this.model, "gemini-2.5-flash", "gemini-2.0-flash"]));
+    const candidateModels = Array.from(
+      /* @__PURE__ */ new Set([this.model, "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"])
+    );
     let candidateText = "";
     let usedModel = this.model;
     let lastErr = "";
     for (const modelName of candidateModels) {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+      const generationConfig = {
+        temperature: 0.25,
+        maxOutputTokens: 2048
+      };
+      if (modelName.startsWith("gemini-2.5")) {
+        generationConfig.thinkingConfig = { thinkingBudget: 0 };
+      }
       const response = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -824,19 +834,24 @@ N\u1ED9i dung: ${sc.chunk.content}`).join("\n\n");
           contents: [
             { role: "user", parts: [{ text: promptText }] }
           ],
-          generationConfig: {
-            temperature: 0.25,
-            maxOutputTokens: 1400
-          }
+          generationConfig
         })
       });
       if (response.ok) {
         const data = await response.json();
-        candidateText = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        const parts = data.candidates?.[0]?.content?.parts || [];
+        candidateText = parts.filter((p) => typeof p?.text === "string" && !p?.thought).map((p) => p.text).join("").trim();
         usedModel = modelName;
-        if (candidateText.trim()) break;
+        if (candidateText) break;
+        lastErr = `${modelName}: Empty text (finishReason=${data.candidates?.[0]?.finishReason || "unknown"})`;
       } else {
-        lastErr = `${modelName}: HTTP ${response.status} ${response.statusText}`;
+        let detail = "";
+        try {
+          const errJson = await response.json();
+          detail = errJson?.error?.message ? ` - ${String(errJson.error.message).slice(0, 140)}` : "";
+        } catch {
+        }
+        lastErr = `${modelName}: HTTP ${response.status}${detail}`;
         if (response.status === 401 || response.status === 403) {
           break;
         }
@@ -909,25 +924,49 @@ var AnswerEngine = class {
       };
     }
     const retrievalStart = Date.now();
-    let effectiveRetrievalQuery = cleanQuery;
+    const expandHistoricalQuery = (q) => {
+      const lower = q.toLowerCase();
+      const extras = [];
+      if (/ng[aà]y sinh|sinh nh[aậ]t|sinh n[aă]m|sinh ra/.test(lower)) {
+        extras.push("ti\u1EC3u s\u1EED Ch\u1EE7 t\u1ECBch H\u1ED3 Ch\xED Minh sinh ng\xE0y 19/5/1890 Kim Li\xEAn Nam \u0110\xE0n Ngh\u1EC7 An");
+      }
+      if (/ng[aà]y m[aấ]t|qua đ[oờ]i|t[ừu] tr[aầ]n/.test(lower)) {
+        extras.push("ti\u1EC3u s\u1EED Ch\u1EE7 t\u1ECBch H\u1ED3 Ch\xED Minh qua \u0111\u1EDDi 2/9/1969 Di ch\xFAc");
+      }
+      if (/t[eê]n th[aậ]t|t[eê]n g[oọ]i|b[uú]t danh|t[eê]n kh[aá]c/.test(lower)) {
+        extras.push("Nguy\u1EC5n Sinh Cung Nguy\u1EC5n T\u1EA5t Th\xE0nh Nguy\u1EC5n \xC1i Qu\u1ED1c H\u1ED3 Ch\xED Minh ti\u1EC3u s\u1EED");
+      }
+      if (/qu[eê] qu[aá]n|qu[eê] h[uư][oơ]ng|l[aà]ng sen/.test(lower)) {
+        extras.push("L\xE0ng Sen Ho\xE0ng Tr\xF9 Kim Li\xEAn Nam \u0110\xE0n Ngh\u1EC7 An ti\u1EC3u s\u1EED");
+      }
+      if (/t[iì]m đ[uư][oờ]ng c[uứ]u n[uư][oớ]c|b[eế]n nh[aà] r[oồ]ng|1911/.test(lower)) {
+        extras.push("5/6/1911 B\u1EBFn Nh\xE0 R\u1ED3ng ra \u0111i t\xECm \u0111\u01B0\u1EDDng c\u1EE9u n\u01B0\u1EDBc Nguy\u1EC5n T\u1EA5t Th\xE0nh");
+      }
+      if (/đ[iị]a ch[iỉ]|tr[uư][oờ]ng.*ở đ[aâ]u/.test(lower)) {
+        extras.push("Tr\u01B0\u1EDDng THCS Nguy\u1EC5n Trung Tr\u1EF1c 364 \u0110\u01B0\u1EDDng L\xEA Th\u1ECB Ri\xEAng Ph\u01B0\u1EDDng Th\u1EDBi An");
+      }
+      return extras.length > 0 ? `${q} ${extras.join(" ")}` : q;
+    };
+    let effectiveRetrievalQuery = expandHistoricalQuery(cleanQuery);
     if (Array.isArray(options?.history) && options.history.length > 0 && cleanQuery.split(/\s+/).length <= 12) {
       const lastUserTurn = [...options.history].reverse().find((h) => h.role === "user");
       if (lastUserTurn?.text) {
-        effectiveRetrievalQuery = `${lastUserTurn.text} ${cleanQuery}`;
+        effectiveRetrievalQuery = `${lastUserTurn.text} ${effectiveRetrievalQuery}`;
       }
     }
-    const retrievedChunks = await this.retrievalEngine.retrieve({
+    let retrievedChunks = await this.retrievalEngine.retrieve({
       query: effectiveRetrievalQuery,
       topK: options?.topK || 6,
       categoryFilter: options?.categoryFilter,
       topicFilter: options?.topicFilter,
-      minScore: options?.minScore || 0.22
+      minScore: options?.minScore || 0.15
     });
     const retrievalTimeMs = Date.now() - retrievalStart;
     const allChunksCount = this.retrievalEngine.getAllChunks().length;
+    const primaryAvailable = this.primaryProvider ? await this.primaryProvider.isAvailable() : false;
     const topScore = retrievedChunks.length > 0 ? retrievedChunks[0].score : 0;
     const evidenceFound = retrievedChunks.length > 0 && topScore >= this.minEvidenceScore;
-    if (!evidenceFound) {
+    if (!evidenceFound && !primaryAvailable) {
       const fallbackResult = this.localEngine.synthesize(cleanQuery, []);
       const totalTimeMs2 = Date.now() - startTime;
       return {
@@ -953,25 +992,24 @@ var AnswerEngine = class {
     let answerText = "";
     let modelName = "";
     let citations = [];
+    let providerErrorNotice = "";
     let usedProvider = false;
-    if (this.primaryProvider) {
+    if (this.primaryProvider && primaryAvailable) {
       try {
-        const isAvail = await this.primaryProvider.isAvailable();
-        if (isAvail) {
-          const cloudRes = await this.primaryProvider.generateGroundedAnswer(cleanQuery, retrievedChunks, {
-            history: options?.history,
-            userRole: options?.userRole
-          });
-          answerText = cloudRes.answer;
-          modelName = cloudRes.modelUsed;
-          citations = cloudRes.citations;
-          usedProvider = true;
-        }
+        const cloudRes = await this.primaryProvider.generateGroundedAnswer(cleanQuery, retrievedChunks, {
+          history: options?.history,
+          userRole: options?.userRole
+        });
+        answerText = cloudRes.answer;
+        modelName = cloudRes.modelUsed;
+        citations = cloudRes.citations;
+        usedProvider = true;
       } catch (err) {
-        console.warn("[RAG AnswerEngine] Primary provider error, falling back to local grounded engine:", err);
+        providerErrorNotice = err?.message ? String(err.message).slice(0, 180) : "Provider error";
+        console.warn("[RAG AnswerEngine] Primary provider error, falling back to local grounded engine:", providerErrorNotice);
       }
     }
-    let finalEvidenceFound = true;
+    let finalEvidenceFound = retrievedChunks.length > 0;
     if (!usedProvider) {
       const localRes = this.localEngine.synthesize(cleanQuery, retrievedChunks);
       answerText = localRes.answer;
@@ -996,7 +1034,7 @@ var AnswerEngine = class {
         chunksRetrieved: retrievedChunks.length,
         chunksUsedInAnswer: citations.length
       },
-      governanceNotice: "ADR-002 Phase 01: D\u1EEF li\u1EC7u tr\xEDch xu\u1EA5t c\xF3 c\u0103n c\u1EE9 t\u1EEB kho t\u01B0 li\u1EC7u ki\u1EC3m duy\u1EC7t c\u1EE7a Kh\xF4ng gian V\u0103n h\xF3a H\u1ED3 Ch\xED Minh \u2013 THCS Nguy\u1EC5n Trung Tr\u1EF1c",
+      governanceNotice: providerErrorNotice ? `Ch\u1EBF \u0111\u1ED9 d\u1EF1 ph\xF2ng n\u1ED9i b\u1ED9 (Gemini t\u1EA1m gi\xE1n \u0111o\u1EA1n: ${providerErrorNotice})` : "D\u1EEF li\u1EC7u tr\xEDch xu\u1EA5t c\xF3 c\u0103n c\u1EE9 t\u1EEB kho t\u01B0 li\u1EC7u & b\xE0i vi\u1EBFt \u0111\xE3 duy\u1EC7t c\u1EE7a Kh\xF4ng gian V\u0103n h\xF3a H\u1ED3 Ch\xED Minh \u2013 THCS Nguy\u1EC5n Trung Tr\u1EF1c",
       timestamp: (/* @__PURE__ */ new Date()).toISOString()
     };
   }
