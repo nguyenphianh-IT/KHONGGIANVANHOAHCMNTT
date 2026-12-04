@@ -608,7 +608,8 @@ export async function handleApproveDocumentRoute(
       newStatus,
       auth.operatorName,
       body.reason,
-      auth.operatorId
+      auth.operatorId,
+      isPrivilegedAdmin
     );
 
     // Dynamic Retrieval Engine Index Update:

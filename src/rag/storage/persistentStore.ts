@@ -217,9 +217,7 @@ export class PersistentRagStore {
         if (!error && data) {
           doc = this.mapDbToDocument(data);
           // Hydrate into in-memory documentRegistry on cold serverless instances so approve/reject/delete never miss custom docs
-          if (!documentRegistry.getDocumentById(doc.documentId)) {
-            documentRegistry.registerDocument(doc);
-          }
+          documentRegistry.hydrateDocument(doc);
         }
       } catch (err) {
         // Fallback
@@ -376,20 +374,22 @@ export class PersistentRagStore {
     newStatus: DocumentApprovalStatus,
     operatorName: string,
     rejectionReason?: string,
-    operatorId?: string
+    operatorId?: string,
+    allowSelfApprove: boolean = false,
+    skipRemote: boolean = false
   ): Promise<RealKnowledgeDocument> {
     await this.ensureInitialized();
-    // Ensure custom document loaded from Supabase is registered in memory before status transition
+    // Ensure custom document loaded from Supabase is hydrated in memory before status transition
     if (!documentRegistry.getDocumentById(docId)) {
       const remoteDoc = await this.getDocumentById(docId, false);
-      if (remoteDoc && !documentRegistry.getDocumentById(docId)) {
-        documentRegistry.registerDocument(remoteDoc);
+      if (remoteDoc) {
+        documentRegistry.hydrateDocument(remoteDoc);
       }
     }
     let updatedDoc: RealKnowledgeDocument;
 
     if (newStatus === 'APPROVED') {
-      updatedDoc = documentRegistry.approveDocument(docId, operatorName, operatorId);
+      updatedDoc = documentRegistry.approveDocument(docId, operatorName, operatorId, allowSelfApprove);
     } else if (newStatus === 'REJECTED') {
       updatedDoc = documentRegistry.rejectDocument(docId, operatorName, rejectionReason || 'Không đạt chuẩn', operatorId);
     } else if (newStatus === 'ARCHIVED') {
@@ -412,8 +412,8 @@ export class PersistentRagStore {
       c.sourceStatus = newStatus;
     }
 
-    // Update Supabase if available (Upsert ensures unseeded database records are securely created)
-    if (this.isSupabaseLive) {
+    // Update Supabase if available (skip when browser is only syncing after server API already persisted)
+    if (!skipRemote && this.isSupabaseLive) {
       try {
         const db = this.getDbClient();
         await db
@@ -470,19 +470,23 @@ export class PersistentRagStore {
   /**
    * Delete document permanently from local chunks, documentRegistry, and remote Supabase tables
    */
-  public async deleteDocument(docId: string): Promise<boolean> {
+  public async deleteDocument(docId: string, skipRemote: boolean = false): Promise<boolean> {
     await this.ensureInitialized();
     this.localChunks.delete(docId);
     const removed = documentRegistry.deleteDocument(docId);
 
-    if (this.isSupabaseLive) {
+    if (!skipRemote && this.isSupabaseLive) {
       const client = this.getDbClient();
       const { error: chunkErr } = await client.from('rag_document_chunks').delete().eq('document_id', docId);
       if (chunkErr) {
         console.warn('[PersistentRagStore] Supabase chunks delete warning:', chunkErr.message);
       }
-      await client.from('rag_document_versions').delete().eq('document_id', docId);
-      await client.from('rag_ingestion_jobs').delete().eq('document_id', docId);
+      try {
+        await client.from('rag_document_versions').delete().eq('document_id', docId);
+      } catch {}
+      try {
+        await client.from('rag_ingestion_jobs').delete().eq('document_id', docId);
+      } catch {}
       const { error: docErr } = await client.from('rag_documents').delete().eq('document_id', docId);
       if (docErr) {
         throw new Error(`Lỗi xóa tài liệu trên Supabase: ${docErr.message}`);

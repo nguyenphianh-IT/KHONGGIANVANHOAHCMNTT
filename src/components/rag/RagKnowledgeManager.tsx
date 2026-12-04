@@ -261,7 +261,8 @@ export const RagKnowledgeManager: React.FC = () => {
     try {
       const res = await RagService.deleteDocument(doc.documentId, userRoleCode);
       if (res.success) {
-        loadDocuments();
+        setDocuments((prev) => prev.filter((d) => d.documentId !== doc.documentId));
+        await loadDocuments();
       } else {
         alert(res.error || 'Lỗi xóa tài liệu');
       }

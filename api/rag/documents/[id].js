@@ -2726,12 +2726,23 @@ var DocumentRegistry = class {
     };
   }
   /**
+   * Synchronously hydrate an existing document fetched from Supabase into the in-memory registry
+   * without generating a new documentId or overwriting its approval status.
+   */
+  hydrateDocument(doc) {
+    if (!doc || !doc.documentId) return;
+    this.documents.set(doc.documentId, doc);
+    if (doc.checksum) {
+      this.checksumIndex.set(doc.checksum, doc.documentId);
+    }
+  }
+  /**
    * Four-Eyes Governance: Approve document for RAG usage
    */
-  approveDocument(docId, approverName, approverId) {
+  approveDocument(docId, approverName, approverId, allowSelfApprove = false) {
     const doc = this.documents.get(docId);
     if (!doc) throw new Error(`Document ${docId} not found`);
-    if (doc.uploadedBy && approverId && doc.uploadedBy === approverId) {
+    if (!allowSelfApprove && doc.uploadedBy && approverId && doc.uploadedBy === approverId) {
       throw new Error(`Vi ph\u1EA1m nguy\xEAn t\u1EAFc Ph\xEA duy\u1EC7t 4 m\u1EAFt: Ng\u01B0\u1EDDi t\u1EA3i t\xE0i li\u1EC7u (${doc.uploadedByName || doc.uploadedBy}) kh\xF4ng \u0111\u01B0\u1EE3c t\u1EF1 ph\xEA duy\u1EC7t t\xE0i li\u1EC7u do ch\xEDnh m\xECnh t\u1EA3i l\xEAn!`);
     }
     doc.approvalStatus = "APPROVED";
@@ -3272,9 +3283,7 @@ var PersistentRagStore = class {
         const { data, error } = await query.maybeSingle();
         if (!error && data) {
           doc = this.mapDbToDocument(data);
-          if (!documentRegistry.getDocumentById(doc.documentId)) {
-            documentRegistry.registerDocument(doc);
-          }
+          documentRegistry.hydrateDocument(doc);
         }
       } catch (err) {
       }
@@ -3399,17 +3408,17 @@ var PersistentRagStore = class {
   /**
    * Update document approval status (Four-Eyes governance)
    */
-  async updateDocumentStatus(docId, newStatus, operatorName, rejectionReason, operatorId) {
+  async updateDocumentStatus(docId, newStatus, operatorName, rejectionReason, operatorId, allowSelfApprove = false, skipRemote = false) {
     await this.ensureInitialized();
     if (!documentRegistry.getDocumentById(docId)) {
       const remoteDoc = await this.getDocumentById(docId, false);
-      if (remoteDoc && !documentRegistry.getDocumentById(docId)) {
-        documentRegistry.registerDocument(remoteDoc);
+      if (remoteDoc) {
+        documentRegistry.hydrateDocument(remoteDoc);
       }
     }
     let updatedDoc;
     if (newStatus === "APPROVED") {
-      updatedDoc = documentRegistry.approveDocument(docId, operatorName, operatorId);
+      updatedDoc = documentRegistry.approveDocument(docId, operatorName, operatorId, allowSelfApprove);
     } else if (newStatus === "REJECTED") {
       updatedDoc = documentRegistry.rejectDocument(docId, operatorName, rejectionReason || "Kh\xF4ng \u0111\u1EA1t chu\u1EA9n", operatorId);
     } else if (newStatus === "ARCHIVED") {
@@ -3429,7 +3438,7 @@ var PersistentRagStore = class {
     for (const c of chunks) {
       c.sourceStatus = newStatus;
     }
-    if (this.isSupabaseLive) {
+    if (!skipRemote && this.isSupabaseLive) {
       try {
         const db = this.getDbClient();
         await db.from("rag_documents").upsert({
@@ -3481,18 +3490,24 @@ var PersistentRagStore = class {
   /**
    * Delete document permanently from local chunks, documentRegistry, and remote Supabase tables
    */
-  async deleteDocument(docId) {
+  async deleteDocument(docId, skipRemote = false) {
     await this.ensureInitialized();
     this.localChunks.delete(docId);
     const removed = documentRegistry.deleteDocument(docId);
-    if (this.isSupabaseLive) {
+    if (!skipRemote && this.isSupabaseLive) {
       const client = this.getDbClient();
       const { error: chunkErr } = await client.from("rag_document_chunks").delete().eq("document_id", docId);
       if (chunkErr) {
         console.warn("[PersistentRagStore] Supabase chunks delete warning:", chunkErr.message);
       }
-      await client.from("rag_document_versions").delete().eq("document_id", docId);
-      await client.from("rag_ingestion_jobs").delete().eq("document_id", docId);
+      try {
+        await client.from("rag_document_versions").delete().eq("document_id", docId);
+      } catch {
+      }
+      try {
+        await client.from("rag_ingestion_jobs").delete().eq("document_id", docId);
+      } catch {
+      }
       const { error: docErr } = await client.from("rag_documents").delete().eq("document_id", docId);
       if (docErr) {
         throw new Error(`L\u1ED7i x\xF3a t\xE0i li\u1EC7u tr\xEAn Supabase: ${docErr.message}`);

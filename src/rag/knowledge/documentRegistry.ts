@@ -333,14 +333,31 @@ export class DocumentRegistry {
   }
 
   /**
+   * Synchronously hydrate an existing document fetched from Supabase into the in-memory registry
+   * without generating a new documentId or overwriting its approval status.
+   */
+  public hydrateDocument(doc: RealKnowledgeDocument): void {
+    if (!doc || !doc.documentId) return;
+    this.documents.set(doc.documentId, doc);
+    if (doc.checksum) {
+      this.checksumIndex.set(doc.checksum, doc.documentId);
+    }
+  }
+
+  /**
    * Four-Eyes Governance: Approve document for RAG usage
    */
-  public approveDocument(docId: string, approverName: string, approverId?: string): RealKnowledgeDocument {
+  public approveDocument(
+    docId: string,
+    approverName: string,
+    approverId?: string,
+    allowSelfApprove: boolean = false
+  ): RealKnowledgeDocument {
     const doc = this.documents.get(docId);
     if (!doc) throw new Error(`Document ${docId} not found`);
 
-    // Strict Four-Eyes Governance: Uploader cannot self-approve their own submission
-    if (doc.uploadedBy && approverId && doc.uploadedBy === approverId) {
+    // Four-Eyes Governance: Non-admin uploader cannot self-approve their own submission
+    if (!allowSelfApprove && doc.uploadedBy && approverId && doc.uploadedBy === approverId) {
       throw new Error(`Vi phạm nguyên tắc Phê duyệt 4 mắt: Người tải tài liệu (${doc.uploadedByName || doc.uploadedBy}) không được tự phê duyệt tài liệu do chính mình tải lên!`);
     }
 

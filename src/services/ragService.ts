@@ -160,9 +160,10 @@ export class RagService {
     categories: DocumentCategoryDefinition[];
   }> {
     try {
-      const url = statusFilter ? `${this.apiBase}/documents?status=${statusFilter}` : `${this.apiBase}/documents`;
+      const sep = statusFilter ? `?status=${encodeURIComponent(statusFilter)}&_t=${Date.now()}` : `?_t=${Date.now()}`;
+      const url = `${this.apiBase}/documents${sep}`;
       const headers = await this.getHeaders(userRole);
-      const response = await fetch(url, { headers });
+      const response = await fetch(url, { headers, cache: 'no-store' });
       if (response.ok) {
         const json = await response.json();
         if (json.success && json.data) {
@@ -283,14 +284,22 @@ export class RagService {
       if (response.ok) {
         const json = await response.json();
         if (json.success && json.data) {
-          // Sync client local storage state as well
-          await persistentRagStore.ensureInitialized();
-          await persistentRagStore.updateDocumentStatus(
-            docId,
-            action === 'approve' ? 'APPROVED' : 'REJECTED',
-            userRole === 'super_admin' ? 'Quản Trị Viên Tối Cao' : 'Cán Bộ Quản Trị',
-            reason
-          );
+          // Sync client local storage state safely without re-writing to Supabase
+          try {
+            if (json.data.document) {
+              documentRegistry.hydrateDocument(json.data.document);
+            }
+            await persistentRagStore.ensureInitialized();
+            await persistentRagStore.updateDocumentStatus(
+              docId,
+              action === 'approve' ? 'APPROVED' : 'REJECTED',
+              userRole === 'super_admin' ? 'Quản Trị Viên Tối Cao' : 'Cán Bộ Quản Trị',
+              reason,
+              undefined,
+              true,
+              true
+            );
+          } catch {}
           return {
             success: true,
             document: json.data.document
@@ -407,10 +416,12 @@ export class RagService {
       if (response.ok) {
         const json = await response.json();
         if (json.success) {
-          await persistentRagStore.ensureInitialized();
-          await persistentRagStore.deleteDocument(docId);
-          const allApprovedChunks = await persistentRagStore.getAllApprovedChunks();
-          ragRuntime.reindex(allApprovedChunks);
+          try {
+            await persistentRagStore.ensureInitialized();
+            await persistentRagStore.deleteDocument(docId, true);
+            const allApprovedChunks = await persistentRagStore.getAllApprovedChunks();
+            ragRuntime.reindex(allApprovedChunks);
+          } catch {}
           return { success: true };
         }
         return { success: false, error: json.error || 'Không thể xóa tài liệu trên máy chủ.' };
