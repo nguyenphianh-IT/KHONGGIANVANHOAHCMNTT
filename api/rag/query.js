@@ -4128,7 +4128,19 @@ var RagRuntimeManager = class {
     if (!this.isInitialized) {
       this.initialize();
     }
-    const stats = this.retriever.getStats();
+    const rawStats = this.retriever.getStats();
+    let totalDocuments = rawStats.totalDocuments;
+    let approvedDocuments = rawStats.approvedDocuments;
+    if (rawStats.totalChunks > 0 && approvedDocuments === 0) {
+      const uniqueDocIds = new Set(this.retriever.getAllChunks().map((c) => c.documentId));
+      approvedDocuments = uniqueDocIds.size;
+      totalDocuments = Math.max(totalDocuments, uniqueDocIds.size);
+    }
+    const stats = {
+      ...rawStats,
+      totalDocuments,
+      approvedDocuments
+    };
     return {
       status: stats.approvedDocuments > 0 ? "healthy" : "degraded",
       isInitialized: this.isInitialized,
