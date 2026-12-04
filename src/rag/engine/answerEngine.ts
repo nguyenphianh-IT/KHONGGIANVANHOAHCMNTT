@@ -86,6 +86,9 @@ export class AnswerEngine {
       if (/t[iì]m đ[uư][oờ]ng c[uứ]u n[uư][oớ]c|b[eế]n nh[aà] r[oồ]ng|1911/.test(lower)) {
         extras.push('5/6/1911 Bến Nhà Rồng ra đi tìm đường cứu nước Nguyễn Tất Thành');
       }
+      if (/qu[oố]c kh[aá]nh|2\/9|tuy[eê]n ng[oô]n/.test(lower)) {
+        extras.push('Tuyên ngôn Độc lập 2/9/1945 Quảng trường Ba Đình khai sinh nước Việt Nam Dân chủ Cộng hòa');
+      }
       if (/đ[iị]a ch[iỉ]|tr[uư][oờ]ng.*ở đ[aâ]u/.test(lower)) {
         extras.push('Trường THCS Nguyễn Trung Trực 364 Đường Lê Thị Riêng Phường Thới An');
       }

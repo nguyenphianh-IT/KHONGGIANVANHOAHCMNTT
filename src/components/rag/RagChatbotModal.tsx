@@ -208,7 +208,7 @@ export const RagChatbotModal: React.FC<RagChatbotModalProps> = ({
                 <span>•</span>
                 <span className="inline-flex items-center space-x-1 px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  <span>{systemStats?.geminiConfigured ? 'Gemini 2.5 Flash' : 'Đồng bộ CMS tự động'}</span>
+                  <span>{systemStats?.geminiConfigured ? 'Google Gemini AI' : 'Đồng bộ CMS tự động'}</span>
                 </span>
               </div>
             </div>

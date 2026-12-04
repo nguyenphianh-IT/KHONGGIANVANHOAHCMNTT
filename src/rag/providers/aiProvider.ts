@@ -92,14 +92,14 @@ async function discoverFlashModels(apiKey: string): Promise<string[]> {
  * Google Gemini Provider Adapter (Self-healing Gemini Flash with auto-discovery)
  */
 export class GeminiProvider implements IAIProvider {
-  public providerName = 'Google Gemini 2.5 Flash';
+  public providerName = 'Google Gemini Flash';
   private explicitApiKey?: string;
   private model: string;
 
   constructor(apiKey?: string, model?: string) {
     this.explicitApiKey = apiKey;
     const envModel = (globalThis as any).process?.env?.GEMINI_MODEL;
-    this.model = model || envModel || 'gemini-2.5-flash';
+    this.model = model || envModel || 'gemini-flash-latest';
   }
 
   public async isAvailable(): Promise<boolean> {
@@ -148,7 +148,7 @@ export class GeminiProvider implements IAIProvider {
 
     const initialModels = Array.from(
       new Set(
-        [cachedWorkingGeminiModel, this.model, 'gemini-2.5-flash', 'gemini-flash-latest'].filter(
+        [cachedWorkingGeminiModel, this.model, 'gemini-flash-latest', 'gemini-flash-lite-latest'].filter(
           (m): m is string => Boolean(m)
         )
       )

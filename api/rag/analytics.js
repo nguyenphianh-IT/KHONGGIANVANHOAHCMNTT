@@ -808,13 +808,13 @@ async function discoverFlashModels(apiKey) {
   }
 }
 var GeminiProvider = class {
-  providerName = "Google Gemini 2.5 Flash";
+  providerName = "Google Gemini Flash";
   explicitApiKey;
   model;
   constructor(apiKey, model) {
     this.explicitApiKey = apiKey;
     const envModel = globalThis.process?.env?.GEMINI_MODEL;
-    this.model = model || envModel || "gemini-2.5-flash";
+    this.model = model || envModel || "gemini-flash-latest";
   }
   async isAvailable() {
     const key = resolveGeminiApiKey(this.explicitApiKey);
@@ -836,7 +836,7 @@ N\u1ED9i dung: ${sc.chunk.content.slice(0, 750)}`
     });
     const initialModels = Array.from(
       new Set(
-        [cachedWorkingGeminiModel, this.model, "gemini-2.5-flash", "gemini-flash-latest"].filter(
+        [cachedWorkingGeminiModel, this.model, "gemini-flash-latest", "gemini-flash-lite-latest"].filter(
           (m) => Boolean(m)
         )
       )
@@ -999,6 +999,9 @@ var AnswerEngine = class {
       }
       if (/t[iì]m đ[uư][oờ]ng c[uứ]u n[uư][oớ]c|b[eế]n nh[aà] r[oồ]ng|1911/.test(lower)) {
         extras.push("5/6/1911 B\u1EBFn Nh\xE0 R\u1ED3ng ra \u0111i t\xECm \u0111\u01B0\u1EDDng c\u1EE9u n\u01B0\u1EDBc Nguy\u1EC5n T\u1EA5t Th\xE0nh");
+      }
+      if (/qu[oố]c kh[aá]nh|2\/9|tuy[eê]n ng[oô]n/.test(lower)) {
+        extras.push("Tuy\xEAn ng\xF4n \u0110\u1ED9c l\u1EADp 2/9/1945 Qu\u1EA3ng tr\u01B0\u1EDDng Ba \u0110\xECnh khai sinh n\u01B0\u1EDBc Vi\u1EC7t Nam D\xE2n ch\u1EE7 C\u1ED9ng h\xF2a");
       }
       if (/đ[iị]a ch[iỉ]|tr[uư][oờ]ng.*ở đ[aâ]u/.test(lower)) {
         extras.push("Tr\u01B0\u1EDDng THCS Nguy\u1EC5n Trung Tr\u1EF1c 364 \u0110\u01B0\u1EDDng L\xEA Th\u1ECB Ri\xEAng Ph\u01B0\u1EDDng Th\u1EDBi An");
