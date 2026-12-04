@@ -55,8 +55,41 @@ function resolveGeminiApiKey(explicitKey?: string): string {
   return '';
 }
 
+let cachedWorkingGeminiModel: string | null = null;
+
+async function discoverFlashModels(apiKey: string): Promise<string[]> {
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`);
+    if (!res.ok) return [];
+    const data = await res.json();
+    const models: any[] = Array.isArray(data?.models) ? data.models : [];
+    const flashNames = models
+      .filter((m) => {
+        const name = String(m?.name || '').replace(/^models\//, '');
+        const methods: string[] = Array.isArray(m?.supportedGenerationMethods) ? m.supportedGenerationMethods : [];
+        return (
+          methods.includes('generateContent') &&
+          /^gemini-.*flash/i.test(name) &&
+          !/(tts|image|audio|live|embedding|vision|001)/i.test(name)
+        );
+      })
+      .map((m) => String(m.name).replace(/^models\//, ''));
+
+    // Prefer newest stable flash models first
+    flashNames.sort((a, b) => {
+      const aLite = a.includes('lite') ? 1 : 0;
+      const bLite = b.includes('lite') ? 1 : 0;
+      if (aLite !== bLite) return aLite - bLite;
+      return b.localeCompare(a);
+    });
+    return flashNames.slice(0, 3);
+  } catch {
+    return [];
+  }
+}
+
 /**
- * Google Gemini Provider Adapter (Gemini 2.5 Flash with automatic fallback to 2.0 Flash)
+ * Google Gemini Provider Adapter (Self-healing Gemini Flash with auto-discovery)
  */
 export class GeminiProvider implements IAIProvider {
   public providerName = 'Google Gemini 2.5 Flash';
@@ -109,23 +142,20 @@ export class GeminiProvider implements IAIProvider {
       userRole: options?.userRole
     });
 
-    const candidateModels = Array.from(
-      new Set([this.model, 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'])
+    const initialModels = Array.from(
+      new Set(
+        [cachedWorkingGeminiModel, this.model, 'gemini-2.5-flash', 'gemini-flash-latest'].filter(
+          (m): m is string => Boolean(m)
+        )
+      )
     );
     let candidateText = '';
     let usedModel = this.model;
-    let lastErr = '';
+    const errors: string[] = [];
+    let authFailed = false;
 
-    for (const modelName of candidateModels) {
+    const tryModel = async (modelName: string): Promise<boolean> => {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
-      const generationConfig: Record<string, any> = {
-        temperature: 0.25,
-        maxOutputTokens: 2048
-      };
-      if (modelName.startsWith('gemini-2.5')) {
-        generationConfig.thinkingConfig = { thinkingBudget: 0 };
-      }
-
       const response = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -136,36 +166,60 @@ export class GeminiProvider implements IAIProvider {
           contents: [
             { role: 'user', parts: [{ text: promptText }] }
           ],
-          generationConfig
+          generationConfig: {
+            temperature: 0.25,
+            maxOutputTokens: 2048
+          }
         })
       });
 
       if (response.ok) {
         const data = await response.json();
         const parts = data.candidates?.[0]?.content?.parts || [];
-        candidateText = parts
+        const text = parts
           .filter((p: any) => typeof p?.text === 'string' && !p?.thought)
           .map((p: any) => p.text)
           .join('')
           .trim();
-        usedModel = modelName;
-        if (candidateText) break;
-        lastErr = `${modelName}: Empty text (finishReason=${data.candidates?.[0]?.finishReason || 'unknown'})`;
-      } else {
-        let detail = '';
-        try {
-          const errJson = await response.json();
-          detail = errJson?.error?.message ? ` - ${String(errJson.error.message).slice(0, 140)}` : '';
-        } catch {}
-        lastErr = `${modelName}: HTTP ${response.status}${detail}`;
-        if (response.status === 401 || response.status === 403) {
-          break; // Invalid API key, don't retry other models
+        if (text) {
+          candidateText = text;
+          usedModel = modelName;
+          cachedWorkingGeminiModel = modelName;
+          return true;
         }
+        errors.push(`${modelName}: empty (${data.candidates?.[0]?.finishReason || 'unknown'})`);
+        return false;
+      }
+
+      let detail = '';
+      try {
+        const errJson = await response.json();
+        detail = errJson?.error?.message ? ` - ${String(errJson.error.message).slice(0, 100)}` : '';
+      } catch {}
+      errors.push(`${modelName}: HTTP ${response.status}${detail}`);
+      if (response.status === 401 || response.status === 403) {
+        authFailed = true;
+      }
+      return false;
+    };
+
+    for (const modelName of initialModels) {
+      if (await tryModel(modelName)) break;
+      if (authFailed) break;
+    }
+
+    // Self-healing fallback: dynamically discover available Flash models for this API key
+    if (!candidateText && !authFailed) {
+      const discovered = await discoverFlashModels(apiKey);
+      for (const modelName of discovered) {
+        if (initialModels.includes(modelName)) continue;
+        if (await tryModel(modelName)) break;
+        if (authFailed) break;
       }
     }
 
     if (!candidateText.trim()) {
-      throw new Error(`Gemini API error: ${lastErr || 'Empty response'}`);
+      throw new Error(`Gemini API error: ${errors.join(' | ') || 'Empty response'}`);
     }
 
     // Generate citations matching context chunks
