@@ -176,7 +176,9 @@ export class PersistentRagStore {
       }
     }
 
-    let finalDocs = Array.from(mergedMap.values());
+    let finalDocs = Array.from(mergedMap.values()).filter(
+      (d) => !(d.metadata && (d.metadata as any).deleted === true)
+    );
 
     if (statusFilter) {
       finalDocs = finalDocs.filter(d => d.approvalStatus === statusFilter);
@@ -259,10 +261,10 @@ export class PersistentRagStore {
       };
     }
 
+    // 1. Insert or update document (auto-fallback if optional provenance columns are missing)
     try {
       const db = this.getDbClient();
-      // 1. Insert or update document
-      const { error: docError } = await db.from('rag_documents').upsert({
+      const baseRow = {
         document_id: doc.documentId,
         title: doc.title,
         description: doc.description,
@@ -278,14 +280,23 @@ export class PersistentRagStore {
         approval_status: doc.approvalStatus,
         is_allowed_for_rag: doc.isAllowedForRag,
         version: doc.version,
-        uploaded_by: doc.uploadedBy,
-        uploaded_by_name: doc.uploadedByName,
         topics: doc.topics,
         content: doc.content,
         chunks_count: chunks.length,
         metadata: doc.metadata || {},
         updated_at: new Date().toISOString()
-      });
+      };
+
+      let { error: docError } = await db.from('rag_documents').upsert({
+        ...baseRow,
+        uploaded_by: doc.uploadedBy,
+        uploaded_by_name: doc.uploadedByName
+      }, { onConflict: 'document_id' });
+
+      if (docError && /uploaded_by/i.test(docError.message || '')) {
+        const retry = await db.from('rag_documents').upsert(baseRow, { onConflict: 'document_id' });
+        docError = retry.error;
+      }
 
       if (docError) {
         console.warn('[PersistentRagStore] Error upserting document to Supabase:', docError.message);
@@ -307,7 +318,9 @@ export class PersistentRagStore {
           metadata: c.metadata || {}
         }));
 
-        const { error: chunkError } = await db.from('rag_document_chunks').upsert(dbChunks);
+        const { error: chunkError } = await db
+          .from('rag_document_chunks')
+          .upsert(dbChunks, { onConflict: 'chunk_id' });
         if (chunkError) {
           console.warn('[PersistentRagStore] Error upserting chunks to Supabase:', chunkError.message);
           return { localSaved: true, remoteSaved: false, remoteError: chunkError.message };
@@ -416,53 +429,58 @@ export class PersistentRagStore {
 
     // Update Supabase if available (skip when browser is only syncing after server API already persisted)
     if (!skipRemote && this.isSupabaseLive) {
-      try {
-        const db = this.getDbClient();
-        await db
-          .from('rag_documents')
-          .upsert({
-            document_id: updatedDoc.documentId,
-            title: updatedDoc.title,
-            description: updatedDoc.description,
-            document_type: updatedDoc.documentType,
-            category: updatedDoc.category,
-            author: updatedDoc.author,
-            publisher: updatedDoc.publisher,
-            source_url: updatedDoc.sourceUrl,
-            original_file_name: updatedDoc.originalFileName,
-            mime_type: updatedDoc.mimeType,
-            checksum: updatedDoc.checksum,
-            file_size: updatedDoc.fileSize,
-            approval_status: updatedDoc.approvalStatus,
-            is_allowed_for_rag: updatedDoc.isAllowedForRag,
-            version: updatedDoc.version,
-            approved_by: updatedDoc.approvedBy,
-            approved_at: updatedDoc.approvedAt,
-            rejection_reason: updatedDoc.rejectionReason,
-            topics: updatedDoc.topics,
-            content: updatedDoc.content,
-            chunks_count: chunks.length,
-            metadata: updatedDoc.metadata || {},
-            updated_at: updatedDoc.updatedAt
-          });
+      const db = this.getDbClient();
+      const { error: upDocErr } = await db
+        .from('rag_documents')
+        .upsert({
+          document_id: updatedDoc.documentId,
+          title: updatedDoc.title,
+          description: updatedDoc.description,
+          document_type: updatedDoc.documentType,
+          category: updatedDoc.category,
+          author: updatedDoc.author,
+          publisher: updatedDoc.publisher,
+          source_url: updatedDoc.sourceUrl,
+          original_file_name: updatedDoc.originalFileName,
+          mime_type: updatedDoc.mimeType,
+          checksum: updatedDoc.checksum,
+          file_size: updatedDoc.fileSize,
+          approval_status: updatedDoc.approvalStatus,
+          is_allowed_for_rag: updatedDoc.isAllowedForRag,
+          version: updatedDoc.version,
+          approved_by: updatedDoc.approvedBy,
+          approved_at: updatedDoc.approvedAt,
+          rejection_reason: updatedDoc.rejectionReason,
+          topics: updatedDoc.topics,
+          content: updatedDoc.content,
+          chunks_count: chunks.length,
+          metadata: updatedDoc.metadata || {},
+          updated_at: updatedDoc.updatedAt
+        }, { onConflict: 'document_id' });
 
-        if (chunks.length > 0) {
-          const dbChunks = chunks.map(c => ({
-            chunk_id: c.id,
-            document_id: c.documentId,
-            document_title: c.documentTitle,
-            content: c.content,
-            section_or_page: c.sectionOrPage,
-            topic: c.topic,
-            source_status: updatedDoc.approvalStatus,
-            provenance_locator: c.provenanceLocator,
-            token_estimate: c.tokenEstimate || 0,
-            metadata: c.metadata || {}
-          }));
-          await db.from('rag_document_chunks').upsert(dbChunks);
+      if (upDocErr) {
+        throw new Error(`Không thể cập nhật trạng thái tài liệu trên Supabase: ${upDocErr.message}`);
+      }
+
+      if (chunks.length > 0) {
+        const dbChunks = chunks.map(c => ({
+          chunk_id: c.id,
+          document_id: c.documentId,
+          document_title: c.documentTitle,
+          content: c.content,
+          section_or_page: c.sectionOrPage,
+          topic: c.topic,
+          source_status: updatedDoc.approvalStatus,
+          provenance_locator: c.provenanceLocator,
+          token_estimate: c.tokenEstimate || 0,
+          metadata: c.metadata || {}
+        }));
+        const { error: upChunkErr } = await db
+          .from('rag_document_chunks')
+          .upsert(dbChunks, { onConflict: 'chunk_id' });
+        if (upChunkErr) {
+          console.warn('[PersistentRagStore] Supabase chunk status update warning:', upChunkErr.message);
         }
-      } catch (err) {
-        console.warn('[PersistentRagStore] Supabase status update error:', err);
       }
     }
 
@@ -474,6 +492,7 @@ export class PersistentRagStore {
    */
   public async deleteDocument(docId: string, skipRemote: boolean = false): Promise<boolean> {
     await this.ensureInitialized();
+    const existingSeedDoc = documentRegistry.getDocumentById(docId);
     this.localChunks.delete(docId);
     const removed = documentRegistry.deleteDocument(docId);
 
@@ -489,9 +508,33 @@ export class PersistentRagStore {
       try {
         await client.from('rag_ingestion_jobs').delete().eq('document_id', docId);
       } catch {}
-      const { error: docErr } = await client.from('rag_documents').delete().eq('document_id', docId);
-      if (docErr) {
-        throw new Error(`Lỗi xóa tài liệu trên Supabase: ${docErr.message}`);
+      // If the document is a built-in seed document, mark it ARCHIVED/soft-deleted tombstone in metadata,
+      // or hard-delete custom DOC-REAL-* documents cleanly from rag_documents.
+      const isSeedDoc = !docId.startsWith('DOC-REAL-');
+      if (isSeedDoc) {
+        const seedDoc = existingSeedDoc;
+        await client.from('rag_documents').upsert({
+          document_id: docId,
+          title: seedDoc?.title || docId,
+          document_type: seedDoc?.documentType || 'article',
+          author: seedDoc?.author || 'Hệ thống',
+          original_file_name: seedDoc?.originalFileName || `${docId.toLowerCase()}.md`,
+          mime_type: seedDoc?.mimeType || 'text/markdown',
+          checksum: seedDoc?.checksum || `deleted-${docId}`,
+          file_size: seedDoc?.fileSize || 1,
+          approval_status: 'ARCHIVED',
+          is_allowed_for_rag: false,
+          version: seedDoc?.version || 1,
+          content: seedDoc?.content || '[Đã xóa]',
+          chunks_count: 0,
+          metadata: { ...(seedDoc?.metadata || {}), deleted: true, deletedAt: new Date().toISOString() },
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'document_id' });
+      } else {
+        const { error: docErr } = await client.from('rag_documents').delete().eq('document_id', docId);
+        if (docErr) {
+          throw new Error(`Lỗi xóa tài liệu trên Supabase: ${docErr.message}`);
+        }
       }
     }
 
@@ -499,13 +542,15 @@ export class PersistentRagStore {
   }
 
   /**
-   * Get all approved chunks for retrieval indexing
+   * Get all approved chunks for retrieval indexing (hydrates directly from Supabase + seed corpus
+   * so every serverless container indexes newly approved custom documents!)
    */
   public async getAllApprovedChunks(): Promise<DocumentChunk[]> {
-    const approvedDocs = documentRegistry.getApprovedRagDocuments();
+    const approvedDocs = await this.getDocuments('APPROVED', true);
     const result: DocumentChunk[] = [];
 
     for (const doc of approvedDocs) {
+      documentRegistry.hydrateDocument(doc);
       let chunks = this.localChunks.get(doc.documentId);
       if (!chunks || chunks.length === 0) {
         chunks = documentIngestion.reprocessDocument(doc);

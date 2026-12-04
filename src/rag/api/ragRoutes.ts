@@ -228,6 +228,24 @@ export async function validateAdminAuth(
   };
 }
 
+let lastRagRuntimeSyncTs = 0;
+const RAG_RUNTIME_SYNC_TTL_MS = 60 * 1000; // Refresh approved Supabase docs into RAG runtime every 60s on serverless instances
+
+async function ensureRagRuntimeSynced(force: boolean = false): Promise<void> {
+  if (!force && Date.now() - lastRagRuntimeSyncTs < RAG_RUNTIME_SYNC_TTL_MS) {
+    return;
+  }
+  try {
+    const allApprovedChunks = await persistentRagStore.getAllApprovedChunks();
+    if (allApprovedChunks.length > 0) {
+      ragRuntime.reindex(allApprovedChunks);
+      lastRagRuntimeSyncTs = Date.now();
+    }
+  } catch (err) {
+    console.warn('[RAG Sync Warning]', err);
+  }
+}
+
 /**
  * POST /api/rag/query
  */
@@ -242,6 +260,7 @@ export async function handleQueryRoute(body: any): Promise<ApiResponse> {
       };
     }
 
+    await ensureRagRuntimeSynced();
     const topK = typeof body?.topK === 'number' ? Math.min(10, Math.max(1, body.topK)) : 4;
     const answerResponse = await ragRuntime.query(query, { topK });
 
@@ -285,6 +304,7 @@ export async function handleSearchRoute(queryParams: URLSearchParams | Record<st
       };
     }
 
+    await ensureRagRuntimeSynced();
     const topKStr = (queryParams instanceof URLSearchParams ? queryParams.get('topK') : queryParams?.topK) || '5';
     const topK = parseInt(topKStr, 10);
     const results = await ragRuntime.search(q, topK);
@@ -423,14 +443,14 @@ export async function handlePostDocumentRoute(
       };
     }
 
-    // Save to persistent store
+    // Save to persistent store — fail explicitly if Supabase is configured & rejects the write (prevents ghost in-memory docs!)
     if (result.document && result.chunks) {
       const saveRes = await persistentRagStore.saveIngestedDocument(result.document, result.chunks);
-      if (body.requireRemote && !saveRes.remoteSaved) {
+      if ((body.requireRemote || isSupabaseConfigured) && !saveRes.remoteSaved) {
         return {
           success: false,
           statusCode: 503,
-          error: `Lỗi lưu trữ STAGING từ xa: ${saveRes.remoteError || 'Supabase STAGING chưa sẵn sàng'}. Không ghi nhận thành công trên môi trường chia sẻ.`,
+          error: `Không thể lưu tài liệu lên cơ sở dữ liệu Supabase: ${saveRes.remoteError || 'Lỗi kết nối Database'}. Vui lòng kiểm tra lại (hoặc kiểm tra xem nội dung có bị trùng mã băm với tài liệu đã tồn tại hay không).`,
           data: {
             job: result.job,
             storageStatus: 'remote_failed',

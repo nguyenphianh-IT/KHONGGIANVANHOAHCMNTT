@@ -56,6 +56,8 @@ export const RagKnowledgeManager: React.FC = () => {
   const [approvalDoc, setApprovalDoc] = useState<RealKnowledgeDocument | null>(null);
   const [rejectionReason, setRejectionReason] = useState('');
   const [isProcessingApproval, setIsProcessingApproval] = useState(false);
+  const [processingDocId, setProcessingDocId] = useState<string | null>(null);
+  const [actionNotice, setActionNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Determine user permissions (ưu tiên vai trò cao nhất nếu tài khoản có nhiều vai trò)
   const userRoleCode = roles.some((r) => r.code === 'super_admin')
@@ -209,6 +211,7 @@ export const RagKnowledgeManager: React.FC = () => {
   const handleExecuteApproval = async (action: 'approve' | 'reject') => {
     if (!approvalDoc) return;
     setIsProcessingApproval(true);
+    setActionNotice(null);
 
     try {
       const res = await RagService.approveDocument(
@@ -219,13 +222,23 @@ export const RagKnowledgeManager: React.FC = () => {
       );
 
       if (res.success) {
+        const docTitle = approvalDoc.title;
         setApprovalDoc(null);
         setRejectionReason('');
-        loadDocuments();
+        setActionNotice({
+          type: 'success',
+          text:
+            action === 'approve'
+              ? `Đã phê duyệt thành công tài liệu "${docTitle}" vào Kho Tri Thức RAG và đồng bộ lên Supabase!`
+              : `Đã từ chối tài liệu "${docTitle}".`
+        });
+        await loadDocuments();
       } else {
+        setActionNotice({ type: 'error', text: res.error || 'Lỗi xử lý phê duyệt tài liệu' });
         alert(res.error || 'Lỗi xử lý');
       }
     } catch (err: any) {
+      setActionNotice({ type: 'error', text: err?.message || 'Lỗi xử lý phê duyệt tài liệu' });
       alert(err?.message || 'Lỗi xử lý');
     } finally {
       setIsProcessingApproval(false);
@@ -234,40 +247,62 @@ export const RagKnowledgeManager: React.FC = () => {
 
   // Handle Archive / Revoke Document from active RAG retrieval
   const handleArchiveDocument = async (doc: RealKnowledgeDocument) => {
+    if (processingDocId) return;
     const confirmArchive = window.confirm(
       `THU HỒI TÀI LIỆU KHỎI KHO RAG:\n\nBạn có chắc chắn muốn thu hồi tài liệu "${doc.title}" (Mã: ${doc.documentId})?\n\nSau khi thu hồi:\n• Tài liệu sẽ chuyển sang trạng thái "LƯU TRỮ" (ARCHIVED).\n• Trợ lý AI RAG sẽ NGỪNG TRÍCH DẪN tài liệu này ngay lập tức.\n• Dữ liệu vẫn được bảo lưu để kiểm toán và có thể kích hoạt lại bất kỳ lúc nào.`
     );
     if (!confirmArchive) return;
 
+    setProcessingDocId(doc.documentId);
+    setActionNotice(null);
     try {
       const res = await RagService.archiveDocument(doc.documentId, userRoleCode);
       if (res.success) {
-        loadDocuments();
+        setActionNotice({
+          type: 'success',
+          text: `Đã gỡ tài liệu "${doc.title}" khỏi chỉ mục Trợ lý AI RAG.`
+        });
+        await loadDocuments();
       } else {
+        setActionNotice({ type: 'error', text: res.error || 'Lỗi thu hồi tài liệu' });
         alert(res.error || 'Lỗi thu hồi tài liệu');
       }
     } catch (err: any) {
+      setActionNotice({ type: 'error', text: err?.message || 'Lỗi thu hồi tài liệu' });
       alert(err?.message || 'Lỗi thu hồi tài liệu');
+    } finally {
+      setProcessingDocId(null);
     }
   };
 
   // Handle Permanent Delete of Document & Chunks
   const handleDeleteDocument = async (doc: RealKnowledgeDocument) => {
+    if (processingDocId) return;
     const confirmDelete = window.confirm(
       `CẢNH BÁO: HÀNH ĐỘNG KHÔNG THỂ HOÀN TÁC!\n\nBạn có chắc chắn muốn XÓA VĨNH VIỄN tài liệu "${doc.title}" (Mã: ${doc.documentId})?\n\n• Toàn bộ nội dung và ${doc.chunksCount || 0} phân đoạn (chunks) sẽ bị xóa khỏi cơ sở dữ liệu.\n• Trợ lý AI RAG sẽ hoàn toàn không còn dữ liệu này.`
     );
     if (!confirmDelete) return;
 
+    setProcessingDocId(doc.documentId);
+    setActionNotice(null);
     try {
       const res = await RagService.deleteDocument(doc.documentId, userRoleCode);
       if (res.success) {
         setDocuments((prev) => prev.filter((d) => d.documentId !== doc.documentId));
+        setActionNotice({
+          type: 'success',
+          text: `Đã xóa vĩnh viễn tài liệu "${doc.title}" khỏi Kho Tri Thức RAG và cơ sở dữ liệu.`
+        });
         await loadDocuments();
       } else {
+        setActionNotice({ type: 'error', text: res.error || 'Lỗi xóa tài liệu' });
         alert(res.error || 'Lỗi xóa tài liệu');
       }
     } catch (err: any) {
+      setActionNotice({ type: 'error', text: err?.message || 'Lỗi xóa tài liệu' });
       alert(err?.message || 'Lỗi xóa tài liệu');
+    } finally {
+      setProcessingDocId(null);
     }
   };
 
@@ -289,6 +324,33 @@ export const RagKnowledgeManager: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      {/* Action feedback banner */}
+      {actionNotice && (
+        <div
+          className={`p-3.5 rounded-xl border text-xs font-medium flex items-center justify-between gap-2 animate-fadeIn ${
+            actionNotice.type === 'success'
+              ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+              : 'bg-rose-50 border-rose-300 text-rose-900'
+          }`}
+        >
+          <div className="flex items-center space-x-2">
+            {actionNotice.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            ) : (
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            )}
+            <span>{actionNotice.text}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActionNotice(null)}
+            className="text-[11px] font-bold opacity-70 hover:opacity-100 px-1.5"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
       {/* Header bar */}
       <div className="bg-white p-5 rounded-2xl border border-heritage-ivory-300 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
@@ -561,8 +623,9 @@ export const RagKnowledgeManager: React.FC = () => {
                         {canApprove && (
                           <button
                             type="button"
+                            disabled={processingDocId === doc.documentId}
                             onClick={() => handleDeleteDocument(doc)}
-                            className="p-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition-colors inline-flex items-center"
+                            className="p-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition-colors inline-flex items-center disabled:opacity-40"
                             title="Xóa vĩnh viễn tài liệu khỏi cơ sở dữ liệu"
                           >
                             <Trash2 className="w-3.5 h-3.5" />

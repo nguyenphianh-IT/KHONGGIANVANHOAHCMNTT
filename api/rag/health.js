@@ -3258,7 +3258,9 @@ var PersistentRagStore = class {
         mergedMap.set(dbDoc.documentId, dbDoc);
       }
     }
-    let finalDocs = Array.from(mergedMap.values());
+    let finalDocs = Array.from(mergedMap.values()).filter(
+      (d) => !(d.metadata && d.metadata.deleted === true)
+    );
     if (statusFilter) {
       finalDocs = finalDocs.filter((d) => d.approvalStatus === statusFilter);
     }
@@ -3316,7 +3318,7 @@ var PersistentRagStore = class {
     }
     try {
       const db = this.getDbClient();
-      const { error: docError } = await db.from("rag_documents").upsert({
+      const baseRow = {
         document_id: doc.documentId,
         title: doc.title,
         description: doc.description,
@@ -3332,14 +3334,21 @@ var PersistentRagStore = class {
         approval_status: doc.approvalStatus,
         is_allowed_for_rag: doc.isAllowedForRag,
         version: doc.version,
-        uploaded_by: doc.uploadedBy,
-        uploaded_by_name: doc.uploadedByName,
         topics: doc.topics,
         content: doc.content,
         chunks_count: chunks.length,
         metadata: doc.metadata || {},
         updated_at: (/* @__PURE__ */ new Date()).toISOString()
-      });
+      };
+      let { error: docError } = await db.from("rag_documents").upsert({
+        ...baseRow,
+        uploaded_by: doc.uploadedBy,
+        uploaded_by_name: doc.uploadedByName
+      }, { onConflict: "document_id" });
+      if (docError && /uploaded_by/i.test(docError.message || "")) {
+        const retry = await db.from("rag_documents").upsert(baseRow, { onConflict: "document_id" });
+        docError = retry.error;
+      }
       if (docError) {
         console.warn("[PersistentRagStore] Error upserting document to Supabase:", docError.message);
         return { localSaved: true, remoteSaved: false, remoteError: docError.message };
@@ -3357,7 +3366,7 @@ var PersistentRagStore = class {
           token_estimate: c.tokenEstimate || 0,
           metadata: c.metadata || {}
         }));
-        const { error: chunkError } = await db.from("rag_document_chunks").upsert(dbChunks);
+        const { error: chunkError } = await db.from("rag_document_chunks").upsert(dbChunks, { onConflict: "chunk_id" });
         if (chunkError) {
           console.warn("[PersistentRagStore] Error upserting chunks to Supabase:", chunkError.message);
           return { localSaved: true, remoteSaved: false, remoteError: chunkError.message };
@@ -3441,50 +3450,52 @@ var PersistentRagStore = class {
       c.sourceStatus = newStatus;
     }
     if (!skipRemote && this.isSupabaseLive) {
-      try {
-        const db = this.getDbClient();
-        await db.from("rag_documents").upsert({
-          document_id: updatedDoc.documentId,
-          title: updatedDoc.title,
-          description: updatedDoc.description,
-          document_type: updatedDoc.documentType,
-          category: updatedDoc.category,
-          author: updatedDoc.author,
-          publisher: updatedDoc.publisher,
-          source_url: updatedDoc.sourceUrl,
-          original_file_name: updatedDoc.originalFileName,
-          mime_type: updatedDoc.mimeType,
-          checksum: updatedDoc.checksum,
-          file_size: updatedDoc.fileSize,
-          approval_status: updatedDoc.approvalStatus,
-          is_allowed_for_rag: updatedDoc.isAllowedForRag,
-          version: updatedDoc.version,
-          approved_by: updatedDoc.approvedBy,
-          approved_at: updatedDoc.approvedAt,
-          rejection_reason: updatedDoc.rejectionReason,
-          topics: updatedDoc.topics,
-          content: updatedDoc.content,
-          chunks_count: chunks.length,
-          metadata: updatedDoc.metadata || {},
-          updated_at: updatedDoc.updatedAt
-        });
-        if (chunks.length > 0) {
-          const dbChunks = chunks.map((c) => ({
-            chunk_id: c.id,
-            document_id: c.documentId,
-            document_title: c.documentTitle,
-            content: c.content,
-            section_or_page: c.sectionOrPage,
-            topic: c.topic,
-            source_status: updatedDoc.approvalStatus,
-            provenance_locator: c.provenanceLocator,
-            token_estimate: c.tokenEstimate || 0,
-            metadata: c.metadata || {}
-          }));
-          await db.from("rag_document_chunks").upsert(dbChunks);
+      const db = this.getDbClient();
+      const { error: upDocErr } = await db.from("rag_documents").upsert({
+        document_id: updatedDoc.documentId,
+        title: updatedDoc.title,
+        description: updatedDoc.description,
+        document_type: updatedDoc.documentType,
+        category: updatedDoc.category,
+        author: updatedDoc.author,
+        publisher: updatedDoc.publisher,
+        source_url: updatedDoc.sourceUrl,
+        original_file_name: updatedDoc.originalFileName,
+        mime_type: updatedDoc.mimeType,
+        checksum: updatedDoc.checksum,
+        file_size: updatedDoc.fileSize,
+        approval_status: updatedDoc.approvalStatus,
+        is_allowed_for_rag: updatedDoc.isAllowedForRag,
+        version: updatedDoc.version,
+        approved_by: updatedDoc.approvedBy,
+        approved_at: updatedDoc.approvedAt,
+        rejection_reason: updatedDoc.rejectionReason,
+        topics: updatedDoc.topics,
+        content: updatedDoc.content,
+        chunks_count: chunks.length,
+        metadata: updatedDoc.metadata || {},
+        updated_at: updatedDoc.updatedAt
+      }, { onConflict: "document_id" });
+      if (upDocErr) {
+        throw new Error(`Kh\xF4ng th\u1EC3 c\u1EADp nh\u1EADt tr\u1EA1ng th\xE1i t\xE0i li\u1EC7u tr\xEAn Supabase: ${upDocErr.message}`);
+      }
+      if (chunks.length > 0) {
+        const dbChunks = chunks.map((c) => ({
+          chunk_id: c.id,
+          document_id: c.documentId,
+          document_title: c.documentTitle,
+          content: c.content,
+          section_or_page: c.sectionOrPage,
+          topic: c.topic,
+          source_status: updatedDoc.approvalStatus,
+          provenance_locator: c.provenanceLocator,
+          token_estimate: c.tokenEstimate || 0,
+          metadata: c.metadata || {}
+        }));
+        const { error: upChunkErr } = await db.from("rag_document_chunks").upsert(dbChunks, { onConflict: "chunk_id" });
+        if (upChunkErr) {
+          console.warn("[PersistentRagStore] Supabase chunk status update warning:", upChunkErr.message);
         }
-      } catch (err) {
-        console.warn("[PersistentRagStore] Supabase status update error:", err);
       }
     }
     return updatedDoc;
@@ -3494,6 +3505,7 @@ var PersistentRagStore = class {
    */
   async deleteDocument(docId, skipRemote = false) {
     await this.ensureInitialized();
+    const existingSeedDoc = documentRegistry.getDocumentById(docId);
     this.localChunks.delete(docId);
     const removed = documentRegistry.deleteDocument(docId);
     if (!skipRemote && this.isSupabaseLive) {
@@ -3510,20 +3522,44 @@ var PersistentRagStore = class {
         await client.from("rag_ingestion_jobs").delete().eq("document_id", docId);
       } catch {
       }
-      const { error: docErr } = await client.from("rag_documents").delete().eq("document_id", docId);
-      if (docErr) {
-        throw new Error(`L\u1ED7i x\xF3a t\xE0i li\u1EC7u tr\xEAn Supabase: ${docErr.message}`);
+      const isSeedDoc = !docId.startsWith("DOC-REAL-");
+      if (isSeedDoc) {
+        const seedDoc = existingSeedDoc;
+        await client.from("rag_documents").upsert({
+          document_id: docId,
+          title: seedDoc?.title || docId,
+          document_type: seedDoc?.documentType || "article",
+          author: seedDoc?.author || "H\u1EC7 th\u1ED1ng",
+          original_file_name: seedDoc?.originalFileName || `${docId.toLowerCase()}.md`,
+          mime_type: seedDoc?.mimeType || "text/markdown",
+          checksum: seedDoc?.checksum || `deleted-${docId}`,
+          file_size: seedDoc?.fileSize || 1,
+          approval_status: "ARCHIVED",
+          is_allowed_for_rag: false,
+          version: seedDoc?.version || 1,
+          content: seedDoc?.content || "[\u0110\xE3 x\xF3a]",
+          chunks_count: 0,
+          metadata: { ...seedDoc?.metadata || {}, deleted: true, deletedAt: (/* @__PURE__ */ new Date()).toISOString() },
+          updated_at: (/* @__PURE__ */ new Date()).toISOString()
+        }, { onConflict: "document_id" });
+      } else {
+        const { error: docErr } = await client.from("rag_documents").delete().eq("document_id", docId);
+        if (docErr) {
+          throw new Error(`L\u1ED7i x\xF3a t\xE0i li\u1EC7u tr\xEAn Supabase: ${docErr.message}`);
+        }
       }
     }
     return removed;
   }
   /**
-   * Get all approved chunks for retrieval indexing
+   * Get all approved chunks for retrieval indexing (hydrates directly from Supabase + seed corpus
+   * so every serverless container indexes newly approved custom documents!)
    */
   async getAllApprovedChunks() {
-    const approvedDocs = documentRegistry.getApprovedRagDocuments();
+    const approvedDocs = await this.getDocuments("APPROVED", true);
     const result = [];
     for (const doc of approvedDocs) {
+      documentRegistry.hydrateDocument(doc);
       let chunks = this.localChunks.get(doc.documentId);
       if (!chunks || chunks.length === 0) {
         chunks = documentIngestion.reprocessDocument(doc);
@@ -3856,6 +3892,7 @@ var RagRuntimeManager = class {
 var ragRuntime = new RagRuntimeManager();
 
 // src/rag/api/ragRoutes.ts
+var RAG_RUNTIME_SYNC_TTL_MS = 60 * 1e3;
 async function handleHealthRoute() {
   try {
     const health = ragRuntime.getHealth();

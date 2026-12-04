@@ -361,20 +361,35 @@ export class RagService {
       if (response.ok) {
         const json = await response.json();
         if (json.success && json.data) {
-          await persistentRagStore.ensureInitialized();
-          await persistentRagStore.updateDocumentStatus(
-            docId,
-            'ARCHIVED',
-            userRole === 'super_admin' ? 'Quản Trị Viên Tối Cao' : 'Cán Bộ Quản Trị',
-            reason
-          );
-          const allApprovedChunks = await persistentRagStore.getAllApprovedChunks();
-          ragRuntime.reindex(allApprovedChunks);
+          try {
+            if (json.data.document) {
+              documentRegistry.hydrateDocument(json.data.document);
+            }
+            await persistentRagStore.ensureInitialized();
+            await persistentRagStore.updateDocumentStatus(
+              docId,
+              'ARCHIVED',
+              userRole === 'super_admin' ? 'Quản Trị Viên Tối Cao' : 'Cán Bộ Quản Trị',
+              reason,
+              undefined,
+              true,
+              true
+            );
+            const allApprovedChunks = await persistentRagStore.getAllApprovedChunks();
+            ragRuntime.reindex(allApprovedChunks);
+          } catch {}
           return {
             success: true,
             document: json.data.document
           };
         }
+        return { success: false, error: json.error || 'Không thể thu hồi tài liệu trên máy chủ.' };
+      } else {
+        const errJson = await response.json().catch(() => ({}));
+        return {
+          success: false,
+          error: errJson.error || `Thu hồi tài liệu thất bại (HTTP ${response.status}).`
+        };
       }
     } catch (err: any) {
       console.warn('[RagService] Archive API error, falling back to local persistent store:', err);
