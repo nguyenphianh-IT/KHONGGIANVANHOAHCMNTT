@@ -57,8 +57,14 @@ export const RagKnowledgeManager: React.FC = () => {
   const [rejectionReason, setRejectionReason] = useState('');
   const [isProcessingApproval, setIsProcessingApproval] = useState(false);
 
-  // Determine user permissions
-  const userRoleCode = roles[0]?.code || 'editor';
+  // Determine user permissions (ưu tiên vai trò cao nhất nếu tài khoản có nhiều vai trò)
+  const userRoleCode = roles.some((r) => r.code === 'super_admin')
+    ? 'super_admin'
+    : roles.some((r) => r.code === 'admin')
+    ? 'admin'
+    : roles.some((r) => r.code === 'editor')
+    ? 'editor'
+    : roles[0]?.code || 'editor';
   const canApprove = userRoleCode === 'admin' || userRoleCode === 'super_admin';
 
   // Load documents
@@ -1183,12 +1189,21 @@ export const RagKnowledgeManager: React.FC = () => {
             </div>
 
             {Boolean(approvalDoc.uploadedBy && profile?.id && approvalDoc.uploadedBy === profile.id) && (
-              <div className="p-3 rounded-lg bg-rose-50 border border-rose-300 text-[11px] text-rose-900 mb-4 leading-relaxed flex items-center space-x-2">
-                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                <span>
-                  <strong>Cảnh báo Quy tắc 4 Mắt:</strong> Bạn là người đã tải tài liệu này lên ({approvalDoc.uploadedByName || approvalDoc.uploadedBy}). Theo quy chuẩn, bạn không được tự phê duyệt tài liệu của chính mình; cần một cán bộ quản trị khác duyệt độc lập.
-                </span>
-              </div>
+              canApprove ? (
+                <div className="p-3 rounded-lg bg-blue-50 border border-blue-200 text-[11px] text-blue-900 mb-4 leading-relaxed flex items-center space-x-2">
+                  <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0" />
+                  <span>
+                    <strong>Quyền Quản Trị Viên:</strong> Tài liệu này do chính bạn tải lên ({approvalDoc.uploadedByName || approvalDoc.uploadedBy}). Với vai trò Quản trị viên / Ban Giám Hiệu, bạn được phép phê duyệt trực tiếp vào Kho RAG.
+                  </span>
+                </div>
+              ) : (
+                <div className="p-3 rounded-lg bg-rose-50 border border-rose-300 text-[11px] text-rose-900 mb-4 leading-relaxed flex items-center space-x-2">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span>
+                    <strong>Cảnh báo Quy tắc 4 Mắt:</strong> Bạn là người đã tải tài liệu này lên ({approvalDoc.uploadedByName || approvalDoc.uploadedBy}). Theo quy chuẩn, biên tập viên không được tự phê duyệt tài liệu của chính mình.
+                  </span>
+                </div>
+              )
             )}
 
             <div className="mb-4">
@@ -1222,10 +1237,10 @@ export const RagKnowledgeManager: React.FC = () => {
               </button>
               <button
                 type="button"
-                disabled={isProcessingApproval || Boolean(approvalDoc.uploadedBy && profile?.id && approvalDoc.uploadedBy === profile.id)}
+                disabled={isProcessingApproval || (!canApprove && Boolean(approvalDoc.uploadedBy && profile?.id && approvalDoc.uploadedBy === profile.id))}
                 onClick={() => handleExecuteApproval('approve')}
                 className="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 disabled:bg-gray-400 disabled:cursor-not-allowed text-white font-bold"
-                title={Boolean(approvalDoc.uploadedBy && profile?.id && approvalDoc.uploadedBy === profile.id) ? 'Vi phạm quy tắc 4 mắt: Không được tự duyệt tài liệu của mình' : undefined}
+                title={!canApprove && Boolean(approvalDoc.uploadedBy && profile?.id && approvalDoc.uploadedBy === profile.id) ? 'Vi phạm quy tắc 4 mắt: Biên tập viên không được tự duyệt tài liệu của mình' : undefined}
               >
                 Phê duyệt vào RAG
               </button>

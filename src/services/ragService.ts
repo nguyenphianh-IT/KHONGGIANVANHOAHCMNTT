@@ -413,6 +413,13 @@ export class RagService {
           ragRuntime.reindex(allApprovedChunks);
           return { success: true };
         }
+        return { success: false, error: json.error || 'Không thể xóa tài liệu trên máy chủ.' };
+      } else {
+        const errJson = await response.json().catch(() => ({}));
+        return {
+          success: false,
+          error: errJson.error || `Xóa tài liệu thất bại (HTTP ${response.status}).`
+        };
       }
     } catch (err: any) {
       console.warn('[RagService] Delete document API error, deleting locally:', err);

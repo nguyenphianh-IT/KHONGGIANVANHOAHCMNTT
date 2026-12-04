@@ -3155,6 +3155,12 @@ var PersistentRagStore = class {
     this.isSupabaseLive = isSupabaseConfigured;
   }
   /**
+   * Prefer privileged server-side service_role client on API routes so RLS never hides PENDING_REVIEW docs from Admin operations.
+   */
+  getDbClient() {
+    return getSupabaseAdmin() || supabase;
+  }
+  /**
    * Safe auto-initialization guard (idempotent)
    */
   async ensureInitialized() {
@@ -3181,7 +3187,8 @@ var PersistentRagStore = class {
     }
     if (this.isSupabaseLive) {
       try {
-        const { error } = await supabase.from("rag_documents").select("*").limit(1);
+        const db = this.getDbClient();
+        const { error } = await db.from("rag_documents").select("document_id").limit(1);
         if (error) {
           console.warn("[PersistentRagStore] Supabase table rag_documents not ready yet. Using local persistent store:", error.message);
           this.isSupabaseLive = false;
@@ -3210,7 +3217,8 @@ var PersistentRagStore = class {
     let dbDocs = [];
     if (this.isSupabaseLive) {
       try {
-        let query = supabase.from("rag_documents").select("*");
+        const db = this.getDbClient();
+        let query = db.from("rag_documents").select("*");
         if (publicOnly) {
           query = query.eq("approval_status", "APPROVED").eq("is_allowed_for_rag", true);
         } else if (statusFilter) {
@@ -3256,13 +3264,17 @@ var PersistentRagStore = class {
     let doc;
     if (this.isSupabaseLive) {
       try {
-        let query = supabase.from("rag_documents").select("*").eq("document_id", docId);
+        const db = this.getDbClient();
+        let query = db.from("rag_documents").select("*").eq("document_id", docId);
         if (publicOnly) {
           query = query.eq("approval_status", "APPROVED").eq("is_allowed_for_rag", true);
         }
-        const { data, error } = await query.single();
+        const { data, error } = await query.maybeSingle();
         if (!error && data) {
           doc = this.mapDbToDocument(data);
+          if (!documentRegistry.getDocumentById(doc.documentId)) {
+            documentRegistry.registerDocument(doc);
+          }
         }
       } catch (err) {
       }
@@ -3292,7 +3304,8 @@ var PersistentRagStore = class {
       };
     }
     try {
-      const { error: docError } = await supabase.from("rag_documents").upsert({
+      const db = this.getDbClient();
+      const { error: docError } = await db.from("rag_documents").upsert({
         document_id: doc.documentId,
         title: doc.title,
         description: doc.description,
@@ -3333,7 +3346,7 @@ var PersistentRagStore = class {
           token_estimate: c.tokenEstimate || 0,
           metadata: c.metadata || {}
         }));
-        const { error: chunkError } = await supabase.from("rag_document_chunks").upsert(dbChunks);
+        const { error: chunkError } = await db.from("rag_document_chunks").upsert(dbChunks);
         if (chunkError) {
           console.warn("[PersistentRagStore] Error upserting chunks to Supabase:", chunkError.message);
           return { localSaved: true, remoteSaved: false, remoteError: chunkError.message };
@@ -3388,6 +3401,12 @@ var PersistentRagStore = class {
    */
   async updateDocumentStatus(docId, newStatus, operatorName, rejectionReason, operatorId) {
     await this.ensureInitialized();
+    if (!documentRegistry.getDocumentById(docId)) {
+      const remoteDoc = await this.getDocumentById(docId, false);
+      if (remoteDoc && !documentRegistry.getDocumentById(docId)) {
+        documentRegistry.registerDocument(remoteDoc);
+      }
+    }
     let updatedDoc;
     if (newStatus === "APPROVED") {
       updatedDoc = documentRegistry.approveDocument(docId, operatorName, operatorId);
@@ -3412,7 +3431,8 @@ var PersistentRagStore = class {
     }
     if (this.isSupabaseLive) {
       try {
-        await supabase.from("rag_documents").upsert({
+        const db = this.getDbClient();
+        await db.from("rag_documents").upsert({
           document_id: updatedDoc.documentId,
           title: updatedDoc.title,
           description: updatedDoc.description,
@@ -3450,7 +3470,7 @@ var PersistentRagStore = class {
             token_estimate: c.tokenEstimate || 0,
             metadata: c.metadata || {}
           }));
-          await supabase.from("rag_document_chunks").upsert(dbChunks);
+          await db.from("rag_document_chunks").upsert(dbChunks);
         }
       } catch (err) {
         console.warn("[PersistentRagStore] Supabase status update error:", err);
@@ -3466,13 +3486,16 @@ var PersistentRagStore = class {
     this.localChunks.delete(docId);
     const removed = documentRegistry.deleteDocument(docId);
     if (this.isSupabaseLive) {
-      try {
-        const admin = getSupabaseAdmin();
-        const client = admin || supabase;
-        await client.from("rag_document_chunks").delete().eq("document_id", docId);
-        await client.from("rag_documents").delete().eq("document_id", docId);
-      } catch (err) {
-        console.warn("[PersistentRagStore] Supabase delete error:", err);
+      const client = this.getDbClient();
+      const { error: chunkErr } = await client.from("rag_document_chunks").delete().eq("document_id", docId);
+      if (chunkErr) {
+        console.warn("[PersistentRagStore] Supabase chunks delete warning:", chunkErr.message);
+      }
+      await client.from("rag_document_versions").delete().eq("document_id", docId);
+      await client.from("rag_ingestion_jobs").delete().eq("document_id", docId);
+      const { error: docErr } = await client.from("rag_documents").delete().eq("document_id", docId);
+      if (docErr) {
+        throw new Error(`L\u1ED7i x\xF3a t\xE0i li\u1EC7u tr\xEAn Supabase: ${docErr.message}`);
       }
     }
     return removed;
@@ -4053,14 +4076,8 @@ async function handleDeleteDocumentRoute(docId, authHeader, roleHeader) {
     };
   }
   try {
-    const existingDoc = await persistentRagStore.getDocumentById(docId);
-    if (!existingDoc) {
-      return {
-        success: false,
-        statusCode: 404,
-        error: `Kh\xF4ng t\xECm th\u1EA5y t\xE0i li\u1EC7u v\u1EDBi ID "${docId}".`
-      };
-    }
+    const existingDoc = await persistentRagStore.getDocumentById(docId, false);
+    const deletedTitle = existingDoc?.title || docId;
     await persistentRagStore.deleteDocument(docId);
     const allApprovedChunks = await persistentRagStore.getAllApprovedChunks();
     ragRuntime.reindex(allApprovedChunks);
@@ -4069,7 +4086,7 @@ async function handleDeleteDocumentRoute(docId, authHeader, roleHeader) {
       statusCode: 200,
       data: {
         documentId: docId,
-        message: `\u0110\xE3 x\xF3a ho\xE0n to\xE0n t\xE0i li\u1EC7u "${existingDoc.title}" kh\u1ECFi kho RAG.`,
+        message: `\u0110\xE3 x\xF3a ho\xE0n to\xE0n t\xE0i li\u1EC7u "${deletedTitle}" kh\u1ECFi kho RAG.`,
         totalActiveChunks: allApprovedChunks.length
       }
     };

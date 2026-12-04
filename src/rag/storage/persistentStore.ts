@@ -60,6 +60,13 @@ export class PersistentRagStore {
   }
 
   /**
+   * Prefer privileged server-side service_role client on API routes so RLS never hides PENDING_REVIEW docs from Admin operations.
+   */
+  private getDbClient() {
+    return getSupabaseAdmin() || supabase;
+  }
+
+  /**
    * Safe auto-initialization guard (idempotent)
    */
   public async ensureInitialized(): Promise<void> {
@@ -91,9 +98,10 @@ export class PersistentRagStore {
     // Attempt Supabase sync if configured
     if (this.isSupabaseLive) {
       try {
-        const { error } = await supabase
+        const db = this.getDbClient();
+        const { error } = await db
           .from('rag_documents')
-          .select('*')
+          .select('document_id')
           .limit(1);
 
         if (error) {
@@ -130,7 +138,8 @@ export class PersistentRagStore {
 
     if (this.isSupabaseLive) {
       try {
-        let query = supabase.from('rag_documents').select('*');
+        const db = this.getDbClient();
+        let query = db.from('rag_documents').select('*');
         if (publicOnly) {
           query = query.eq('approval_status', 'APPROVED').eq('is_allowed_for_rag', true);
         } else if (statusFilter) {
@@ -194,7 +203,8 @@ export class PersistentRagStore {
 
     if (this.isSupabaseLive) {
       try {
-        let query = supabase
+        const db = this.getDbClient();
+        let query = db
           .from('rag_documents')
           .select('*')
           .eq('document_id', docId);
@@ -203,9 +213,13 @@ export class PersistentRagStore {
           query = query.eq('approval_status', 'APPROVED').eq('is_allowed_for_rag', true);
         }
 
-        const { data, error } = await query.single();
+        const { data, error } = await query.maybeSingle();
         if (!error && data) {
           doc = this.mapDbToDocument(data);
+          // Hydrate into in-memory documentRegistry on cold serverless instances so approve/reject/delete never miss custom docs
+          if (!documentRegistry.getDocumentById(doc.documentId)) {
+            documentRegistry.registerDocument(doc);
+          }
         }
       } catch (err) {
         // Fallback
@@ -246,8 +260,9 @@ export class PersistentRagStore {
     }
 
     try {
+      const db = this.getDbClient();
       // 1. Insert or update document
-      const { error: docError } = await supabase.from('rag_documents').upsert({
+      const { error: docError } = await db.from('rag_documents').upsert({
         document_id: doc.documentId,
         title: doc.title,
         description: doc.description,
@@ -292,7 +307,7 @@ export class PersistentRagStore {
           metadata: c.metadata || {}
         }));
 
-        const { error: chunkError } = await supabase.from('rag_document_chunks').upsert(dbChunks);
+        const { error: chunkError } = await db.from('rag_document_chunks').upsert(dbChunks);
         if (chunkError) {
           console.warn('[PersistentRagStore] Error upserting chunks to Supabase:', chunkError.message);
           return { localSaved: true, remoteSaved: false, remoteError: chunkError.message };
@@ -364,6 +379,13 @@ export class PersistentRagStore {
     operatorId?: string
   ): Promise<RealKnowledgeDocument> {
     await this.ensureInitialized();
+    // Ensure custom document loaded from Supabase is registered in memory before status transition
+    if (!documentRegistry.getDocumentById(docId)) {
+      const remoteDoc = await this.getDocumentById(docId, false);
+      if (remoteDoc && !documentRegistry.getDocumentById(docId)) {
+        documentRegistry.registerDocument(remoteDoc);
+      }
+    }
     let updatedDoc: RealKnowledgeDocument;
 
     if (newStatus === 'APPROVED') {
@@ -393,7 +415,8 @@ export class PersistentRagStore {
     // Update Supabase if available (Upsert ensures unseeded database records are securely created)
     if (this.isSupabaseLive) {
       try {
-        await supabase
+        const db = this.getDbClient();
+        await db
           .from('rag_documents')
           .upsert({
             document_id: updatedDoc.documentId,
@@ -434,7 +457,7 @@ export class PersistentRagStore {
             token_estimate: c.tokenEstimate || 0,
             metadata: c.metadata || {}
           }));
-          await supabase.from('rag_document_chunks').upsert(dbChunks);
+          await db.from('rag_document_chunks').upsert(dbChunks);
         }
       } catch (err) {
         console.warn('[PersistentRagStore] Supabase status update error:', err);
@@ -453,13 +476,16 @@ export class PersistentRagStore {
     const removed = documentRegistry.deleteDocument(docId);
 
     if (this.isSupabaseLive) {
-      try {
-        const admin = getSupabaseAdmin();
-        const client = admin || supabase;
-        await client.from('rag_document_chunks').delete().eq('document_id', docId);
-        await client.from('rag_documents').delete().eq('document_id', docId);
-      } catch (err) {
-        console.warn('[PersistentRagStore] Supabase delete error:', err);
+      const client = this.getDbClient();
+      const { error: chunkErr } = await client.from('rag_document_chunks').delete().eq('document_id', docId);
+      if (chunkErr) {
+        console.warn('[PersistentRagStore] Supabase chunks delete warning:', chunkErr.message);
+      }
+      await client.from('rag_document_versions').delete().eq('document_id', docId);
+      await client.from('rag_ingestion_jobs').delete().eq('document_id', docId);
+      const { error: docErr } = await client.from('rag_documents').delete().eq('document_id', docId);
+      if (docErr) {
+        throw new Error(`Lỗi xóa tài liệu trên Supabase: ${docErr.message}`);
       }
     }
 

@@ -588,8 +588,11 @@ export async function handleApproveDocumentRoute(
       };
     }
 
-    // Strict Four-Eyes Governance Check: The uploader cannot self-approve their own submission
-    if (action === 'approve' && existingDoc.uploadedBy && auth.operatorId && existingDoc.uploadedBy === auth.operatorId) {
+    // Four-Eyes Governance Check:
+    // - Biên tập viên thường không được tự duyệt tài liệu của chính mình.
+    // - Quản trị viên / Ban Giám Hiệu (admin, super_admin) được phép phê duyệt trực tiếp tài liệu do mình tải lên để tránh khóa kẹt quy trình.
+    const isPrivilegedAdmin = auth.role === 'admin' || auth.role === 'super_admin';
+    if (action === 'approve' && !isPrivilegedAdmin && existingDoc.uploadedBy && auth.operatorId && existingDoc.uploadedBy === auth.operatorId) {
       return {
         success: false,
         statusCode: 403,
@@ -652,14 +655,8 @@ export async function handleDeleteDocumentRoute(
   }
 
   try {
-    const existingDoc = await persistentRagStore.getDocumentById(docId);
-    if (!existingDoc) {
-      return {
-        success: false,
-        statusCode: 404,
-        error: `Không tìm thấy tài liệu với ID "${docId}".`
-      };
-    }
+    const existingDoc = await persistentRagStore.getDocumentById(docId, false);
+    const deletedTitle = existingDoc?.title || docId;
 
     await persistentRagStore.deleteDocument(docId);
 
@@ -672,7 +669,7 @@ export async function handleDeleteDocumentRoute(
       statusCode: 200,
       data: {
         documentId: docId,
-        message: `Đã xóa hoàn toàn tài liệu "${existingDoc.title}" khỏi kho RAG.`,
+        message: `Đã xóa hoàn toàn tài liệu "${deletedTitle}" khỏi kho RAG.`,
         totalActiveChunks: allApprovedChunks.length
       }
     };
