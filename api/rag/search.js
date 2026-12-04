@@ -825,8 +825,10 @@ var GeminiProvider = class {
     if (!apiKey) {
       throw new Error("GEMINI_API_KEY is not configured");
     }
-    const contextSnippet = contextChunks.map((sc, idx) => `[${idx + 1}] Ngu\u1ED3n: ${sc.chunk.documentTitle} (${sc.chunk.sectionOrPage})
-N\u1ED9i dung: ${sc.chunk.content}`).join("\n\n");
+    const contextSnippet = contextChunks.slice(0, 5).map(
+      (sc, idx) => `[${idx + 1}] Ngu\u1ED3n: ${sc.chunk.documentTitle} (${sc.chunk.sectionOrPage})
+N\u1ED9i dung: ${sc.chunk.content.slice(0, 750)}`
+    ).join("\n\n");
     const historyText = Array.isArray(options?.history) && options.history.length > 0 ? options.history.slice(-6).map((h) => `${h.role === "user" ? "Ng\u01B0\u1EDDi h\u1ECFi" : "Tr\u1EE3 l\xFD"}: ${h.text.slice(0, 350)}`).join("\n") : void 0;
     const promptText = buildUserPrompt(query, contextSnippet, {
       historyText,
@@ -845,22 +847,37 @@ N\u1ED9i dung: ${sc.chunk.content}`).join("\n\n");
     let authFailed = false;
     const tryModel = async (modelName) => {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
-      const response = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{ text: RAG_SYSTEM_PROMPT }]
-          },
-          contents: [
-            { role: "user", parts: [{ text: promptText }] }
-          ],
-          generationConfig: {
-            temperature: 0.25,
-            maxOutputTokens: 2048
-          }
-        })
-      });
+      const generationConfig = {
+        temperature: 0.25,
+        maxOutputTokens: 1200
+      };
+      if (/^gemini-2\.5-flash/i.test(modelName) && !/lite/i.test(modelName)) {
+        generationConfig.thinkingConfig = { thinkingBudget: 0 };
+      }
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 12e3);
+      let response;
+      try {
+        response = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            systemInstruction: {
+              parts: [{ text: RAG_SYSTEM_PROMPT }]
+            },
+            contents: [
+              { role: "user", parts: [{ text: promptText }] }
+            ],
+            generationConfig
+          })
+        });
+      } catch (fetchErr) {
+        errors.push(`${modelName}: ${fetchErr?.name === "AbortError" ? "timeout 12s" : fetchErr?.message || "network error"}`);
+        return false;
+      } finally {
+        clearTimeout(timeoutId);
+      }
       if (response.ok) {
         const data = await response.json();
         const parts = data.candidates?.[0]?.content?.parts || [];

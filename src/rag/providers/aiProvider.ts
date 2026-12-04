@@ -124,9 +124,13 @@ export class GeminiProvider implements IAIProvider {
       throw new Error('GEMINI_API_KEY is not configured');
     }
 
-    // Build context snippet
+    // Build concise context snippet (trim each chunk so Gemini responds in ~1.5-2.5s)
     const contextSnippet = contextChunks
-      .map((sc, idx) => `[${idx + 1}] Nguồn: ${sc.chunk.documentTitle} (${sc.chunk.sectionOrPage})\nNội dung: ${sc.chunk.content}`)
+      .slice(0, 5)
+      .map(
+        (sc, idx) =>
+          `[${idx + 1}] Nguồn: ${sc.chunk.documentTitle} (${sc.chunk.sectionOrPage})\nNội dung: ${sc.chunk.content.slice(0, 750)}`
+      )
       .join('\n\n');
 
     const historyText =
@@ -156,22 +160,40 @@ export class GeminiProvider implements IAIProvider {
 
     const tryModel = async (modelName: string): Promise<boolean> => {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{ text: RAG_SYSTEM_PROMPT }]
-          },
-          contents: [
-            { role: 'user', parts: [{ text: promptText }] }
-          ],
-          generationConfig: {
-            temperature: 0.25,
-            maxOutputTokens: 2048
-          }
-        })
-      });
+      const generationConfig: Record<string, any> = {
+        temperature: 0.25,
+        maxOutputTokens: 1200
+      };
+      // Disable hidden thinking tokens on Gemini 2.5 Flash so responses stay fast (~1.5-2.5s)
+      if (/^gemini-2\.5-flash/i.test(modelName) && !/lite/i.test(modelName)) {
+        generationConfig.thinkingConfig = { thinkingBudget: 0 };
+      }
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 12000);
+
+      let response: Response;
+      try {
+        response = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            systemInstruction: {
+              parts: [{ text: RAG_SYSTEM_PROMPT }]
+            },
+            contents: [
+              { role: 'user', parts: [{ text: promptText }] }
+            ],
+            generationConfig
+          })
+        });
+      } catch (fetchErr: any) {
+        errors.push(`${modelName}: ${fetchErr?.name === 'AbortError' ? 'timeout 12s' : fetchErr?.message || 'network error'}`);
+        return false;
+      } finally {
+        clearTimeout(timeoutId);
+      }
 
       if (response.ok) {
         const data = await response.json();
