@@ -93,16 +93,6 @@ export const Footer: React.FC = () => {
                   <span className="text-heritage-ivory-100/90 text-sm">364 Đường Lê Thị Riêng, Phường Thới An, Thành phố Hồ Chí Minh</span>
                 </div>
               </div>
-
-              <div className="flex items-start space-x-3">
-                <div className="w-8 h-8 rounded-lg bg-heritage-red-800/80 border border-heritage-gold-400/30 flex items-center justify-center flex-shrink-0 mt-0.5 shadow-xs">
-                  <ShieldCheck className="w-4 h-4 text-heritage-gold-300" />
-                </div>
-                <div>
-                  <span className="text-[11px] uppercase tracking-wider text-heritage-gold-300 font-bold block">Công tác số hóa</span>
-                  <span className="text-heritage-ivory-100/90 text-sm">Ban Biên Tập Không Gian Văn Hóa HCM</span>
-                </div>
-              </div>
             </div>
           </div>
         </div>
