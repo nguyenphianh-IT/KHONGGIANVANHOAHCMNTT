@@ -5,11 +5,12 @@ import {
   Send,
   RotateCcw,
   ShieldAlert,
-  Loader2,
   Database,
   Info,
   GraduationCap,
-  BookOpen
+  BookOpen,
+  Sparkles,
+  Search
 } from 'lucide-react';
 import { RagService } from '../../services/ragService';
 import { RagMessageItem, ChatMessage } from './RagMessageItem';
@@ -35,6 +36,7 @@ export const RagChatbotModal: React.FC<RagChatbotModalProps> = ({
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputQuery, setInputQuery] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [loadingStep, setLoadingStep] = useState(0);
   const [userRole, setUserRole] = useState<'student' | 'teacher' | 'guest'>(defaultRole);
   const [systemStats, setSystemStats] = useState<{
     status: string;
@@ -91,6 +93,18 @@ export const RagChatbotModal: React.FC<RagChatbotModalProps> = ({
       initialQueryTriggered.current = false;
     }
   }, [isOpen, initialQuery]);
+
+  // Cycle lively thinking steps while waiting for AI response
+  useEffect(() => {
+    if (!isLoading) {
+      setLoadingStep(0);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setLoadingStep(prev => (prev < 3 ? prev + 1 : 3));
+    }, 1250);
+    return () => window.clearInterval(timer);
+  }, [isLoading]);
 
   // Scroll to bottom on new message
   useEffect(() => {
@@ -305,18 +319,96 @@ export const RagChatbotModal: React.FC<RagChatbotModalProps> = ({
             <RagMessageItem key={msg.id} message={msg} userRole={userRole} />
           ))}
 
-          {/* Loading indicator */}
-          {isLoading && (
-            <div className="flex items-start space-x-2.5 mb-4">
-              <div className="w-8 h-8 rounded-full bg-heritage-red-700 border border-heritage-gold-400 flex items-center justify-center flex-shrink-0 text-white">
-                <Bot className="w-4 h-4 text-heritage-gold-300" />
+          {/* Animated Searching & Thinking Indicator */}
+          {isLoading && (() => {
+            const docCountLabel = systemStats?.approvedDocuments
+              ? `${systemStats.approvedDocuments} tài liệu & bài viết`
+              : 'kho tư liệu chuẩn mực';
+            const loadingSteps = [
+              { icon: Search, label: 'Đang phân tích câu hỏi của bạn...' },
+              { icon: Database, label: `Đang rà soát trong ${docCountLabel}...` },
+              { icon: BookOpen, label: 'Đang đối soát nguồn trích dẫn chuẩn xác...' },
+              {
+                icon: Sparkles,
+                label: systemStats?.geminiConfigured
+                  ? 'Google Gemini đang biên soạn câu trả lời...'
+                  : 'Đang tổng hợp câu trả lời...'
+              }
+            ];
+            const currentStep = loadingSteps[loadingStep] || loadingSteps[0];
+            const StepIcon = currentStep.icon;
+
+            return (
+              <div className="flex items-start space-x-2.5 mb-4 animate-fadeIn">
+                {/* Pulsing AI Avatar */}
+                <div className="relative flex-shrink-0">
+                  <span className="absolute inset-0 rounded-xl bg-heritage-gold-400/50 animate-ping" />
+                  <div className="relative w-8 h-8 rounded-xl bg-gradient-to-br from-heritage-red-700 to-heritage-red-900 border border-heritage-gold-400 flex items-center justify-center text-white shadow-sm">
+                    <Bot className="w-4 h-4 text-heritage-gold-300 animate-pulse" />
+                  </div>
+                </div>
+
+                {/* Animated Thinking Card */}
+                <div className="bg-white rounded-2xl rounded-tl-none p-3.5 shadow-sm border border-heritage-gold-400/50 w-full max-w-[85%] sm:max-w-[75%] space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center space-x-2 min-w-0">
+                      <span className="w-6 h-6 rounded-lg bg-heritage-red-50 border border-heritage-red-200/70 flex items-center justify-center flex-shrink-0">
+                        <StepIcon className="w-3.5 h-3.5 text-heritage-red-700 animate-pulse" />
+                      </span>
+                      <span className="text-xs font-semibold text-heritage-red-900 truncate">
+                        {currentStep.label}
+                      </span>
+                    </div>
+
+                    {/* Bouncing 3-dot wave */}
+                    <div className="flex items-center space-x-1 flex-shrink-0 pr-1" aria-hidden="true">
+                      <span
+                        className="w-1.5 h-1.5 rounded-full bg-heritage-red-600 animate-bounce"
+                        style={{ animationDelay: '0ms' }}
+                      />
+                      <span
+                        className="w-1.5 h-1.5 rounded-full bg-heritage-gold-500 animate-bounce"
+                        style={{ animationDelay: '150ms' }}
+                      />
+                      <span
+                        className="w-1.5 h-1.5 rounded-full bg-heritage-red-700 animate-bounce"
+                        style={{ animationDelay: '300ms' }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* 4-stage progress bar */}
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {[0, 1, 2, 3].map(idx => (
+                      <div
+                        key={idx}
+                        className={`h-1.5 rounded-full transition-all duration-500 ${
+                          idx < loadingStep
+                            ? 'bg-emerald-500'
+                            : idx === loadingStep
+                              ? 'bg-gradient-to-r from-heritage-red-600 via-heritage-gold-500 to-heritage-red-600 animate-pulse'
+                              : 'bg-heritage-ivory-200'
+                        }`}
+                      />
+                    ))}
+                  </div>
+
+                  {/* Subtle incoming text skeleton lines */}
+                  <div className="space-y-1.5 pt-0.5">
+                    <div className="h-2 rounded-full bg-heritage-ivory-200/90 w-11/12 animate-pulse" />
+                    <div
+                      className="h-2 rounded-full bg-heritage-ivory-200/75 w-4/5 animate-pulse"
+                      style={{ animationDelay: '180ms' }}
+                    />
+                    <div
+                      className="h-2 rounded-full bg-heritage-ivory-200/60 w-3/5 animate-pulse"
+                      style={{ animationDelay: '360ms' }}
+                    />
+                  </div>
+                </div>
               </div>
-              <div className="bg-white rounded-2xl rounded-tl-none p-3.5 shadow-sm border border-heritage-ivory-300 flex items-center space-x-2.5 text-xs text-heritage-ink-600">
-                <Loader2 className="w-4 h-4 animate-spin text-heritage-red-700" />
-                <span>Đang tra cứu kho tư liệu & bài viết của nhà trường...</span>
-              </div>
-            </div>
-          )}
+            );
+          })()}
 
           <div ref={messagesEndRef} />
         </div>
