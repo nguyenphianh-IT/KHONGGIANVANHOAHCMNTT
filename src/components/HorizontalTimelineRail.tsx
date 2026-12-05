@@ -184,7 +184,7 @@ export const HorizontalTimelineRail: React.FC<HorizontalTimelineRailProps> = ({
             <div className="min-w-0">
               <div className="flex items-center space-x-2 flex-wrap">
                 <h2 className="font-serif text-sm sm:text-base md:text-lg font-black text-heritage-ink-950 tracking-tight uppercase">
-                  Thước đo các mốc son lịch sử
+                  CÁC MỐC SON LỊCH SỬ
                 </h2>
                 <span className="text-[10px] sm:text-[11px] font-bold bg-gradient-to-r from-heritage-red-700 to-heritage-red-900 text-heritage-gold-200 px-2.5 py-0.5 rounded-full border border-heritage-gold-400/50 shadow-xs uppercase tracking-wider">
                   1890 – 1975 – Nay
